@@ -453,6 +453,20 @@ one), **Enter** adds a row, and Enter on an empty row ends the table -
 as Enter at a heading's end starts a plain paragraph and an empty list
 item ends its list.  `InsertTable(Cols, Rows)` starts one from nothing.
 
+**Copying Markdown.** `CopyAs := icMarkdown` makes Copy put two formats on
+the clipboard at once, and the program that pastes picks one.  The text is
+the selection's Markdown, for a GitHub or GitLab comment box or a source
+editor.  Beside it goes HTML, for a word processor or a mail.  The Markdown
+is the document's own text where the selection lines up with it, so
+`__bold__` stays `__bold__`.  Otherwise it is written fresh: part of a
+paragraph is its words without the heading or list marker, a nested list
+item copied alone starts at the margin, code lines get their fence, and
+table rows get their head row.  The right-click menu then adds **Copy as
+plain text** for the words alone.  `SelMarkdown` and `SelHTML` give the
+same text to a program.  The default, `icPlain`, copies the words as it
+always has.  Either way a paste into another LazInk editor keeps the
+formatting.
+
 The shared renderer supports `<table>`, `<tr>`, `<th>` and `<td>` blocks,
 including multiple tables mixed with text, `colspan` and `rowspan`, and a
 table nested inside a cell. Columns are sized from their content and narrowed

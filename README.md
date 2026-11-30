@@ -21,7 +21,10 @@ browser engine, no dependencies beyond the LCL, and **0BSD licensed**.
   the page loads whole `.md` documents with GitHub's rules.
 * **WYSIWYG Markdown editor.** `TInkRichEdit` edits headings, nested lists,
   quotes, tables and fenced code in rendered form, and reads and writes
-  Markdown. No other Lazarus component does this.
+  Markdown. No other Lazarus component does this. With `CopyAs :=
+  icMarkdown`, Copy puts the selection's Markdown and its HTML on the
+  clipboard together, so a GitHub comment box gets Markdown and a word
+  processor gets formatted text.
 * **Selection.** Drag, double-click a word, Shift+arrows, a right-click copy
   menu, Ctrl+C as text and HTML - in the page, the memo, the list box, and
   the label when enabled.

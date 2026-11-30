@@ -58,8 +58,15 @@ type
     property Menu: TPopupMenu read FMenu;
   end;
 
-{ Text for the clipboard, with HTML beside it when there is some. }
+{ Text for the clipboard, with HTML beside it when there is some.  Both
+  go on in one step and replace what was there, and the program that
+  pastes takes the one it reads best.  AHTML is a fragment or a whole
+  <html> document. }
 procedure InkCopyText(const AText: string; const AHTML: string = '');
+
+{ AHTML as a whole UTF-8 document, the form the clipboard's HTML format
+  carries: a fragment is wrapped, a document's body is wrapped again. }
+function InkHTMLDocument(const AHTML: string): string;
 
 { The text of a list box's selected items - every selected one when it is
   MultiSelect, otherwise the current one - a line each. }
@@ -67,13 +74,54 @@ function InkListSelection(AList: TCustomListBox; AText: TInkItemTextFunc): strin
 
 implementation
 
-uses Clipbrd;
+uses StrUtils, Clipbrd;
+
+function InkHTMLDocument(const AHTML: string): string;
+var
+  Lower, Body: string;
+  P, E: integer;
+begin
+  Body := AHTML;
+  Lower := LowerCase(AHTML);
+  P := Pos('<body', Lower);
+  if P > 0 then
+  begin
+    P := PosEx('>', Lower, P);
+    E := RPos('</body>', Lower);
+    if (P > 0) and (E > P) then Body := Copy(AHTML, P + 1, E - P - 1);
+  end;
+  { without the charset, a word processor reads UTF-8 as Latin-1 }
+  Result := '<html><head><meta charset="utf-8"></head><body>' + Body + '</body></html>';
+end;
 
 procedure InkCopyText(const AText: string; const AHTML: string);
+{$if defined(LCLCocoa) or (defined(WINDOWS) and (defined(LCLQt5) or defined(LCLQt6)))}
+var
+  Stream: TStringStream;
+{$endif}
 begin
-  if AHTML <> '' then Clipboard.SetAsHtml(AHTML, AText)
-  else
+  Clipboard.Open;
+  try
     Clipboard.AsText := AText;
+    if AHTML <> '' then
+    begin
+      {$if defined(LCLCocoa) or (defined(WINDOWS) and (defined(LCLQt5) or defined(LCLQt6)))}
+      { Cocoa takes the pasteboard's own name for HTML.  Qt on Windows
+        writes the header of byte offsets itself, from text/html. }
+      Stream := TStringStream.Create(InkHTMLDocument(AHTML));
+      try
+        Clipboard.AddFormat(RegisterClipboardFormat({$ifdef LCLCocoa}'public.html'{$else}'text/html'{$endif}), Stream);
+      finally
+        Stream.Free
+      end;
+      {$else}
+      { "HTML Format" with its header on Windows, text/html elsewhere }
+      Clipboard.SetAsHtml(InkHTMLDocument(AHTML));
+      {$endif}
+    end;
+  finally
+    Clipboard.Close
+  end;
 end;
 
 function InkListSelection(AList: TCustomListBox; AText: TInkItemTextFunc): string;

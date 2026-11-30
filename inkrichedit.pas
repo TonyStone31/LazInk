@@ -92,6 +92,11 @@ type
     Edited: string;
   end;
 
+  { What Copy puts on the clipboard.  icPlain: the selected words.
+    icMarkdown: the selection written as Markdown, with its HTML beside it
+    for programs that paste formatted text. }
+  TInkCopyAs = (icPlain, icMarkdown);
+
   TInkRichImageEvent = procedure(Sender: TObject; const Source: string; Picture: TPicture) of object;
   TInkRichLinkEvent = procedure(Sender: TObject; const LinkName: string) of object;
 
@@ -170,6 +175,7 @@ type
     FOnGoToSource: TNotifyEvent;
     FOnLinkClick: TInkRichLinkEvent;
     FEditMenu: boolean;
+    FCopyAs: TInkCopyAs;
     FMenu: TPopupMenu;
     FFindEdit: TInkEdit;
     FFindText: string;
@@ -211,7 +217,15 @@ type
     procedure OpenBlock(ABlock: integer);
     function CloseBlock(ABlock: integer): integer;
     procedure SyncOpenBlock;
-    function MarkdownRange(AFirst, AEnd: integer): string;
+    { AClip writes a piece for the clipboard, its lists starting at the
+      left margin.  AInline writes the characters alone, without their
+      block. }
+    function MarkdownRange(AFirst, AEnd: integer; AClip: boolean = False; AInline: boolean = False): string;
+    procedure ParaBounds(AIndex: integer; out AFrom, ATo: integer);
+    { the unedited source blocks that hold AFirst..AEnd: their characters
+      AFrom..ATo and their bytes in the loaded Markdown }
+    function SourceBlocks(AFirst, AEnd: integer; out AFrom, ATo: integer; out ASource: string): boolean;
+    procedure CopySelection(AMarkdown: boolean);
     procedure MenuClick(Sender: TObject);
     function IsCellBreak(AIndex: integer): boolean;
     function FontEm: integer;
@@ -222,6 +236,8 @@ type
     function GetSelLength: integer;
     procedure SetSelStart(AValue: integer);
     procedure SetSelLength(AValue: integer);
+    { the characters AFrom..ATo - 1, a paragraph break as LineEnding }
+    function TextRange(AFrom, ATo: integer): string;
     function GetSelText: string;
     procedure SetMarkup(AValue: TStrings);
     function GetMarkup: TStrings;
@@ -287,6 +303,8 @@ type
     function CodeKindAt(AIndex: integer): TInkCodeKind;
     procedure CMWantSpecialKey(var Message: TCMWantSpecialKey); message CM_WANTSPECIALKEY;
     procedure DoContextPopup(MousePos: TPoint; var Handled: boolean); override;
+    { the editor's own right-click menu, filled for the selection as it is }
+    function BuildEditMenu: TPopupMenu;
     { What a character is drawn and measured as: FAttrs[AIndex], passed
       through AdjustAttr, which a descendant overrides to color characters
       on the fly - the plain editor's OnGetCharAttrs rides on this. }
@@ -348,9 +366,19 @@ type
     procedure ShowFindBar;
     procedure HideFindBar;
     property FindBarVisible: boolean read GetFindBarVisible;
+    { the selection to the clipboard, as CopyAs says }
     procedure CopyToClipboard;
+    { the selected words alone, whatever CopyAs says }
+    procedure CopyAsPlainText;
     procedure CutToClipboard;
     procedure PasteFromClipboard; virtual;
+    { The selection as Markdown: the document's own text when that reads
+      the same, otherwise written afresh.  Part of a paragraph is its words
+      without the block's marker.  A cut table keeps its head row, and a
+      cut code block its fence. }
+    function SelMarkdown: string;
+    { the selection as HTML, from SelMarkdown }
+    function SelHTML: string;
     procedure Undo;
     procedure Redo;
     function CanUndo: boolean;
@@ -442,6 +470,11 @@ type
     { the editor's own right-click menu - Undo, Redo, Cut, Copy, Paste,
       Delete, Select All; a PopupMenu of the host's own still wins }
     property EditMenu: boolean read FEditMenu write FEditMenu default True;
+    { What Copy puts on the clipboard.  icPlain, the default, puts the
+      selected words.  icMarkdown puts the selection's Markdown as the text
+      and its HTML beside it, so a web page or a word processor keeps the
+      formatting, and the right-click menu gains Copy as plain text. }
+    property CopyAs: TInkCopyAs read FCopyAs write FCopyAs default icPlain;
     { fires after every edit of the document }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { the caret moved or the selection changed }
@@ -489,12 +522,14 @@ function SameInkAttr(const A, B: TInkAttr): boolean;
 implementation
 
 uses
-  StrUtils, URIParser, InkTouch, InkGIF, InkWebP;
+  StrUtils, URIParser, InkTouch, InkGIF, InkWebP, InkCopyMenu;
 
 resourcestring
   SInkRichGoToSource = 'Go to source';
+  SInkRichCopyPlain = 'Copy as plain text';
 
 procedure MarkdownHTMLToParagraphs(const H: string; AOut: TStrings; AListLevel: integer = 0); forward;
+function ComparableHTML(H: string): string; forward;
 
 const
   cMargin = 3;
@@ -517,11 +552,13 @@ type
   end;
 
 var
-  { Copying inside the app keeps the formatting: the plain text goes to the
-    system clipboard as usual, and the attributes are parked here. A paste
-    only uses them when the clipboard still holds the very text they belong
-    to, so pasting from another app can never pick up stale styling. }
+  { Copying inside the app keeps the formatting: the text goes to the
+    system clipboard as usual, and the characters and their attributes are
+    parked here.  A paste only uses them when the clipboard still holds the
+    very text that was sent with them, so pasting from another app can
+    never pick up stale styling. }
   gClipText: string = '';
+  gClipSent: string = '';
   gClipAttrs: array of TInkAttr;
 
 function DefaultInkAttr: TInkAttr;
@@ -735,16 +772,21 @@ begin
   SelectionChanged;
 end;
 
-function TInkRichEdit.GetSelText: string;
+function TInkRichEdit.TextRange(AFrom, ATo: integer): string;
 var
   i: integer;
 begin
   Result := '';
-  for i := GetSelStart to GetSelStart + GetSelLength - 1 do
+  for i := AFrom to ATo - 1 do
     if FChars[i] = #10 then
       Result := Result + LineEnding
     else
       Result := Result + FChars[i];
+end;
+
+function TInkRichEdit.GetSelText: string;
+begin
+  Result := TextRange(GetSelStart, GetSelStart + GetSelLength);
 end;
 
 procedure TInkRichEdit.MoveCaret(ANew: integer; AExtend: boolean);
@@ -4246,9 +4288,161 @@ end;
 
 { ---------------------------------------------------------------- clipboard */ }
 
-procedure TInkRichEdit.CopyToClipboard;
+procedure TInkRichEdit.ParaBounds(AIndex: integer; out AFrom, ATo: integer);
+begin
+  { the paragraph, without the break that ends it.  A hard break is inside. }
+  AFrom := AIndex;
+  while (AFrom > 0) and ((FChars[AFrom - 1] <> #10) or FAttrs[AFrom - 1].HardBreak) do Dec(AFrom);
+  ATo := AIndex;
+  while (ATo < CharCount) and ((FChars[ATo] <> #10) or FAttrs[ATo].HardBreak) do Inc(ATo);
+end;
+
+function TInkRichEdit.SourceBlocks(AFirst, AEnd: integer; out AFrom, ATo: integer; out ASource: string): boolean;
+var
+  B, B1, B2, F, L: integer;
+begin
+  Result := False;
+  AFrom := AFirst;
+  ATo := AEnd;
+  ASource := '';
+  if (Length(FMarkdownOriginals) = 0) or (AFirst >= AEnd) then Exit;
+  B1 := FAttrs[AFirst].MarkdownBlock;
+  B2 := FAttrs[AEnd - 1].MarkdownBlock;
+  if (B1 < 1) or (B2 < B1) or (B2 > Length(FMarkdownOriginals)) then Exit;
+  while (AFrom > 0) and (FAttrs[AFrom - 1].MarkdownBlock = B1) do Dec(AFrom);
+  F := AFrom;
+  for B := B1 to B2 do
+  begin
+    if (B = FOpenBlock) or (FMarkdownOriginals[B - 1].Edited <> '') then Exit;
+    while (F < CharCount) and (FAttrs[F].MarkdownBlock < B) do Inc(F);
+    L := F;
+    while (L < CharCount) and (FAttrs[L].MarkdownBlock = B) do Inc(L);
+    if (L > F) and (L < CharCount) and (FChars[L - 1] = #10) then Dec(L);
+    if not FMarkdownOriginals[B - 1].Locked and (MarkdownRange(F, L) <> FMarkdownOriginals[B - 1].Canonical) then Exit;
+    ATo := L;
+  end;
+  F := FMarkdownOriginals[B1 - 1].First;
+  ASource := Copy(FMarkdownSource, F, FMarkdownOriginals[B2 - 1].First + FMarkdownOriginals[B2 - 1].Count - F);
+  Result := True;
+end;
+
+function TInkRichEdit.SelMarkdown: string;
+const
+  Options = [imoInlineHTML, imoNoFootnotes];
+  Marks = ['*', '_', '`', '~'];
+var
+  S, E, PS, PE, F, L, SourceFirst, SourceCount, A, Z: integer;
+  InPara: boolean;
+  Head, Part, Want, Slice: string;
+  Probe: TInkRichEdit;
+
+  function Tidy(const T: string): string;
+  begin
+    Result := StringReplace(T, #13#10, #10, [rfReplaceAll]);
+    while (Result <> '') and (Result[Length(Result)] in [#10, #13]) do SetLength(Result, Length(Result) - 1);
+    Result := StringReplace(Result, #10, LineEnding, [rfReplaceAll]);
+  end;
+
+  { the source bytes, taken when they read the same as what was written }
+  function Fits(const T: string): boolean;
+  begin
+    Slice := Tidy(T);
+    Result := (Slice <> '') and (ComparableHTML(MarkdownToHTML(Slice, Options)) = Want);
+  end;
+
+begin
+  Result := '';
+  S := GetSelStart;
+  E := S + GetSelLength;
+  { a paragraph break at either edge starts or ends no paragraph }
+  while (S < E) and (FChars[S] = #10) and not FAttrs[S].HardBreak do Inc(S);
+  while (E > S) and (FChars[E - 1] = #10) and not FAttrs[E - 1].HardBreak do Dec(E);
+  if S >= E then Exit;
+  ParaBounds(S, PS, PE);
+  InPara := E <= PE;
+  { A whole paragraph keeps its block.  So does a table row, or a piece of
+    one that crosses a cell, which becomes whole rows. }
+  if InPara and (ParaKindAt(S) in [ipkTableHead, ipkTableRow]) then
+  begin
+    for F := S to E - 1 do
+      if IsCellBreak(F) then InPara := False;
+  end;
+  if InPara and (S = PS) and (E = PE) then InPara := False;
+  if not InPara then
+  begin
+    if ParaKindAt(S) in [ipkTableHead, ipkTableRow] then S := PS;
+    if ParaKindAt(E - 1) in [ipkTableHead, ipkTableRow] then
+    begin
+      ParaBounds(E - 1, F, L);
+      E := L;
+    end;
+  end;
+  { body rows alone are no table in Markdown: their head row goes first }
+  Head := '';
+  if not InPara and (ParaKindAt(S) = ipkTableRow) then
+  begin
+    F := S;
+    while (F > 0) and (ParaKindAt(F) = ipkTableRow) and (ParaKindAt(F - 1) in [ipkTableHead, ipkTableRow]) do
+      ParaBounds(F - 1, F, L);
+    if ParaKindAt(F) = ipkTableHead then
+    begin
+      ParaBounds(F, F, L);
+      Head := MarkdownRange(F, L, True);
+    end;
+  end;
+  Result := Tidy(Head + MarkdownRange(S, E, True, InPara));
+  { the writer's own spelling when it reads the same }
+  if (Head <> '') or not SourceBlocks(S, E, F, L, Part) then Exit;
+  Want := ComparableHTML(MarkdownToHTML(Result, Options));
+  if (F = S) and (L = E) then
+  begin
+    if Fits(Part) then Result := Slice;
+    Exit;
+  end;
+  { part of a block: looked up in those blocks alone, which is quick }
+  Probe := TInkRichEdit.Create(nil);
+  try
+    Probe.LoadMarkdown(Part);
+    if (Probe.CharCount <> L - F) or (Probe.PlainText <> TextRange(F, L)) then Exit;
+    Probe.FAnchor := S - F;
+    Probe.FCaret := E - F;
+    if not Probe.MarkdownSourceRange(SourceFirst, SourceCount) then Exit;
+  finally
+    Probe.Free
+  end;
+  { the text found may stop inside the markup around it: *word* found as
+    word, a link as its text.  Take in the marks on either side. }
+  A := SourceFirst;
+  repeat
+    Z := SourceFirst + SourceCount;
+    repeat
+      if Fits(Copy(Part, A, Z - A)) then Exit(Slice);
+      if (Z <= Length(Part)) and (Part[Z] in Marks) then Inc(Z)
+      else if (Z < Length(Part)) and (Part[Z] = ']') and (Part[Z + 1] = '(') and (PosEx(')', Part, Z) > 0) then
+        Z := PosEx(')', Part, Z) + 1
+      else
+        Break;
+    until False;
+    if (A > 1) and (Part[A - 1] in Marks + ['[']) then Dec(A)
+    else
+      Break;
+  until False;
+end;
+
+function TInkRichEdit.SelHTML: string;
+var
+  M: string;
+begin
+  M := SelMarkdown;
+  if M = '' then Result := ''
+  else
+    Result := MarkdownToHTML(M, [imoInlineHTML]);
+end;
+
+procedure TInkRichEdit.CopySelection(AMarkdown: boolean);
 var
   i, A, N: integer;
+  M: string;
 begin
   if GetSelLength = 0 then Exit;
   A := GetSelStart;
@@ -4257,7 +4451,28 @@ begin
   SetLength(gClipAttrs, N);
   for i := 0 to N - 1 do
     gClipAttrs[i] := FAttrs[A + i];
-  Clipboard.AsText := gClipText;
+  M := '';
+  if AMarkdown then M := SelMarkdown;
+  if M <> '' then
+  begin
+    gClipSent := M;
+    InkCopyText(M, MarkdownToHTML(M, [imoInlineHTML]));
+  end
+  else
+  begin
+    gClipSent := gClipText;
+    Clipboard.AsText := gClipText;
+  end;
+end;
+
+procedure TInkRichEdit.CopyToClipboard;
+begin
+  CopySelection(FCopyAs = icMarkdown);
+end;
+
+procedure TInkRichEdit.CopyAsPlainText;
+begin
+  CopySelection(False);
 end;
 
 procedure TInkRichEdit.CutToClipboard;
@@ -4286,12 +4501,11 @@ begin
       end;
     7: SelectAll;
     8: GoToSource;
+    9: CopyAsPlainText;
   end;
 end;
 
-procedure TInkRichEdit.DoContextPopup(MousePos: TPoint; var Handled: boolean);
-var
-  P: TPoint;
+function TInkRichEdit.BuildEditMenu: TPopupMenu;
 
   procedure AddItem(const ACaption: string; ATag: integer; AEnabled: boolean);
   var
@@ -4306,10 +4520,6 @@ var
   end;
 
 begin
-  if (MousePos.X >= 0) and (MousePos.Y >= 0) then ContextAt(MousePos.X, MousePos.Y);
-  inherited DoContextPopup(MousePos, Handled);
-  if Handled or (PopupMenu <> nil) or not FEditMenu then Exit;
-  Handled := True;
   FreeAndNil(FMenu);
   FMenu := TPopupMenu.Create(Self);
   if not FReadOnly then
@@ -4320,6 +4530,7 @@ begin
     AddItem(SInkEditCut, 3, GetSelLength > 0);
   end;
   AddItem(SInkEditCopy, 4, GetSelLength > 0);
+  if FCopyAs = icMarkdown then AddItem(SInkRichCopyPlain, 9, GetSelLength > 0);
   if not FReadOnly then
   begin
     AddItem(SInkEditPaste, 5, Clipboard.HasFormat(CF_TEXT));
@@ -4332,6 +4543,18 @@ begin
     AddItem('-', 0, True);
     AddItem(SInkRichGoToSource, 8, True);
   end;
+  Result := FMenu;
+end;
+
+procedure TInkRichEdit.DoContextPopup(MousePos: TPoint; var Handled: boolean);
+var
+  P: TPoint;
+begin
+  if (MousePos.X >= 0) and (MousePos.Y >= 0) then ContextAt(MousePos.X, MousePos.Y);
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or (PopupMenu <> nil) or not FEditMenu then Exit;
+  Handled := True;
+  BuildEditMenu;
   P := MousePos;
   if (P.X < 0) or (P.Y < 0) then
   begin
@@ -4348,6 +4571,7 @@ var
   S: string;
   i, At: integer;
   A: TInkAttr;
+  Rich: boolean;
 begin
   if FReadOnly or EditLocked then Exit;
   if not Clipboard.HasFormat(CF_TEXT) then Exit;
@@ -4361,10 +4585,13 @@ begin
 
   S := StringReplace(S, #13#10, #10, [rfReplaceAll]);
   S := StringReplace(S, #13, #10, [rfReplaceAll]);
+  // same text we put there, so the characters and formatting that went
+  // with it are still good, even when Markdown went out in their place
+  Rich := (gClipSent <> '') and (Length(gClipAttrs) > 0) and (StringReplace(StringReplace(gClipSent, #13#10, #10, [rfReplaceAll]), LineEnding, #10, [rfReplaceAll]) = S);
+  if Rich then S := StringReplace(gClipText, LineEnding, #10, [rfReplaceAll]);
   DoInsert(S, A);
 
-  // same text we put there, so the formatting that went with it is still good
-  if (gClipText <> '') and (Length(gClipAttrs) > 0) and (StringReplace(gClipText, LineEnding, #10, [rfReplaceAll]) = S) then
+  if Rich then
     for i := 0 to Length(gClipAttrs) - 1 do
       if At + i < CharCount then
       begin
@@ -5486,6 +5713,145 @@ begin
     end;
 end;
 
+{ <strong><a>text</a></strong> and <a><strong>text</strong></a> are the
+  same text, as are <i> and <em>: an author writes **[link](url)** and
+  the editor writes [**link**](url) back.  Adjacent inline tags are put in
+  one order, and the old names mapped, before two renderings are compared. }
+function SameNesting(const H: string): string;
+const
+  Names = ',a,abbr,b,code,del,em,i,ins,kbd,mark,s,small,span,strong,sub,sup,u,';
+var
+  P, E, K: integer;
+  Closing, Run: boolean;
+  Tag, Name: string;
+  RunNames, RunTags: array of string;
+
+  function InlineTag(AP: integer; out AEnd: integer; out AName: string; out AClosing: boolean): boolean;
+  var
+    Q: integer;
+  begin
+    Result := False;
+    if (AP > Length(H)) or (H[AP] <> '<') then Exit;
+    AEnd := AP + 1;
+    while (AEnd <= Length(H)) and (H[AEnd] <> '>') do Inc(AEnd);
+    if AEnd > Length(H) then Exit;
+    Q := AP + 1;
+    AClosing := (Q <= Length(H)) and (H[Q] = '/');
+    if AClosing then Inc(Q);
+    AName := '';
+    while (Q <= Length(H)) and (H[Q] in ['a'..'z']) do
+    begin
+      AName := AName + H[Q];
+      Inc(Q);
+    end;
+    Result := (AName <> '') and (Pos(',' + AName + ',', Names) > 0);
+  end;
+
+  procedure Flush;
+  var
+    A, B: integer;
+    T: string;
+  begin
+    { opening tags by name, closing tags the other way, so pairs still nest }
+    for A := 1 to High(RunNames) do
+      for B := A downto 1 do
+        if (RunNames[B] < RunNames[B - 1]) xor Run then
+        begin
+          T := RunNames[B];
+          RunNames[B] := RunNames[B - 1];
+          RunNames[B - 1] := T;
+          T := RunTags[B];
+          RunTags[B] := RunTags[B - 1];
+          RunTags[B - 1] := T;
+        end
+        else
+          Break;
+    for A := 0 to High(RunTags) do Result := Result + RunTags[A];
+    RunNames := nil;
+    RunTags := nil;
+  end;
+
+begin
+  Result := '';
+  P := 1;
+  Run := False;
+  while P <= Length(H) do
+  begin
+    if InlineTag(P, E, Name, Closing) then
+    begin
+      if (Length(RunTags) > 0) and (Closing <> Run) then Flush;
+      Run := Closing;
+      Tag := Copy(H, P, E - P + 1);
+      if Name = 'i' then Name := 'em'
+      else if Name = 'b' then Name := 'strong';
+      if (Tag = '<i>') or (Tag = '<b>') then Tag := '<' + Name + '>'
+      else if (Tag = '</i>') or (Tag = '</b>') then Tag := '</' + Name + '>';
+      K := Length(RunTags);
+      SetLength(RunNames, K + 1);
+      SetLength(RunTags, K + 1);
+      RunNames[K] := Name;
+      RunTags[K] := Tag;
+      P := E + 1;
+      Continue;
+    end;
+    if Length(RunTags) > 0 then Flush;
+    Result := Result + H[P];
+    Inc(P);
+  end;
+  if Length(RunTags) > 0 then Flush;
+end;
+
+{ HTML reduced to what a reader sees, so two renderings of the same text
+  compare equal however their Markdown was spelled }
+function ComparableHTML(H: string): string;
+var
+  K, E, P: integer;
+  InPre, Space: boolean;
+begin
+  H := SameNesting(H);
+  { Heading IDs depend on earlier headings, not on their editable text. }
+  K := Pos(' id="', H);
+  while K > 0 do
+  begin
+    E := K + 5;
+    while (E <= Length(H)) and (H[E] <> '"') do Inc(E);
+    Delete(H, K, E - K + 1);
+    K := Pos(' id="', H);
+  end;
+  Result := '';
+  P := 1;
+  InPre := False;
+  Space := False;
+  while P <= Length(H) do
+  begin
+    if H[P] = '&' then
+    begin
+      E := P + 1;
+      while (E <= Length(H)) and (E - P < 34) and not (H[E] in [';', '<', ' ', #10, #13]) do Inc(E);
+      if (E <= Length(H)) and (H[E] = ';') then
+      begin
+        Result := Result + HTMLEscape(HTMLUnescape(Copy(H, P, E - P + 1)));
+        Space := False;
+        P := E + 1;
+        Continue;
+      end;
+    end;
+    if Copy(H, P, 4) = '<pre' then InPre := True;
+    if Copy(H, P, 6) = '</pre>' then InPre := False;
+    if not InPre and (H[P] in [#9, #10, #13, ' ']) then
+    begin
+      if not Space then Result := Result + ' ';
+      Space := True;
+    end
+    else
+    begin
+      Result := Result + H[P];
+      Space := False;
+    end;
+    Inc(P);
+  end;
+end;
+
 { Source blocks the editor cannot represent stay visible as literal Markdown.
   They can still be edited without discarding images, tasks or table alignment. }
 procedure TInkRichEdit.LoadMarkdown(const S: string; const ABaseURI: string);
@@ -5497,144 +5863,6 @@ var
   B, I, J, P, LineNo, Pass: integer;
   Raw, Locked: array of boolean;
   Body, Canonical: string;
-
-  { <strong><a>text</a></strong> and <a><strong>text</strong></a> are the
-    same text, as are <i> and <em>: an author writes **[link](url)** and
-    the editor writes [**link**](url) back.  Adjacent inline tags are put in
-    one order, and the old names mapped, before two renderings are compared. }
-  function SameNesting(const H: string): string;
-  const
-    Names = ',a,abbr,b,code,del,em,i,ins,kbd,mark,s,small,span,strong,sub,sup,u,';
-  var
-    P, E, K: integer;
-    Closing, Run: boolean;
-    Tag, Name: string;
-    RunNames, RunTags: array of string;
-
-    function InlineTag(AP: integer; out AEnd: integer; out AName: string; out AClosing: boolean): boolean;
-    var
-      Q: integer;
-    begin
-      Result := False;
-      if (AP > Length(H)) or (H[AP] <> '<') then Exit;
-      AEnd := AP + 1;
-      while (AEnd <= Length(H)) and (H[AEnd] <> '>') do Inc(AEnd);
-      if AEnd > Length(H) then Exit;
-      Q := AP + 1;
-      AClosing := (Q <= Length(H)) and (H[Q] = '/');
-      if AClosing then Inc(Q);
-      AName := '';
-      while (Q <= Length(H)) and (H[Q] in ['a'..'z']) do
-      begin
-        AName := AName + H[Q];
-        Inc(Q);
-      end;
-      Result := (AName <> '') and (Pos(',' + AName + ',', Names) > 0);
-    end;
-
-    procedure Flush;
-    var
-      A, B: integer;
-      T: string;
-    begin
-      { opening tags by name, closing tags the other way, so pairs still nest }
-      for A := 1 to High(RunNames) do
-        for B := A downto 1 do
-          if (RunNames[B] < RunNames[B - 1]) xor Run then
-          begin
-            T := RunNames[B];
-            RunNames[B] := RunNames[B - 1];
-            RunNames[B - 1] := T;
-            T := RunTags[B];
-            RunTags[B] := RunTags[B - 1];
-            RunTags[B - 1] := T;
-          end
-          else
-            Break;
-      for A := 0 to High(RunTags) do Result := Result + RunTags[A];
-      RunNames := nil;
-      RunTags := nil;
-    end;
-
-  begin
-    Result := '';
-    P := 1;
-    Run := False;
-    while P <= Length(H) do
-    begin
-      if InlineTag(P, E, Name, Closing) then
-      begin
-        if (Length(RunTags) > 0) and (Closing <> Run) then Flush;
-        Run := Closing;
-        Tag := Copy(H, P, E - P + 1);
-        if Name = 'i' then Name := 'em'
-        else if Name = 'b' then Name := 'strong';
-        if (Tag = '<i>') or (Tag = '<b>') then Tag := '<' + Name + '>'
-        else if (Tag = '</i>') or (Tag = '</b>') then Tag := '</' + Name + '>';
-        K := Length(RunTags);
-        SetLength(RunNames, K + 1);
-        SetLength(RunTags, K + 1);
-        RunNames[K] := Name;
-        RunTags[K] := Tag;
-        P := E + 1;
-        Continue;
-      end;
-      if Length(RunTags) > 0 then Flush;
-      Result := Result + H[P];
-      Inc(P);
-    end;
-    if Length(RunTags) > 0 then Flush;
-  end;
-
-  function Comparable(H: string): string;
-  var
-    K, E, P: integer;
-    InPre, Space: boolean;
-  begin
-    H := SameNesting(H);
-    { Heading IDs depend on earlier headings, not on their editable text. }
-    K := Pos(' id="', H);
-    while K > 0 do
-    begin
-      E := K + 5;
-      while (E <= Length(H)) and (H[E] <> '"') do Inc(E);
-      Delete(H, K, E - K + 1);
-      K := Pos(' id="', H);
-    end;
-    Result := '';
-    P := 1;
-    InPre := False;
-    Space := False;
-    while P <= Length(H) do
-    begin
-      if H[P] = '&' then
-      begin
-        E := P + 1;
-        while (E <= Length(H)) and (E - P < 34) and not (H[E] in [';', '<', ' ', #10, #13]) do Inc(E);
-        if (E <= Length(H)) and (H[E] = ';') then
-        begin
-          Result := Result + HTMLEscape(HTMLUnescape(Copy(H, P, E - P + 1)));
-          Space := False;
-          P := E + 1;
-          Continue;
-        end;
-      end;
-      if Copy(H, P, 4) = '<pre' then InPre := True;
-      if Copy(H, P, 6) = '</pre>' then InPre := False;
-      if not InPre and (H[P] in [#9, #10, #13, ' ']) then
-      begin
-        if not Space then Result := Result + ' ';
-        Space := True;
-      end
-      else
-      begin
-        Result := Result + H[P];
-        Space := False;
-      end;
-      Inc(P);
-    end;
-  end;
-
 begin
   FImageBase := ABaseURI;
   FOpenBlock := 0;
@@ -5706,7 +5934,7 @@ begin
           I := Last[B];
           if (I > First[B]) and (I < CharCount) and (FChars[I - 1] = #10) then Dec(I);
           Canonical := MarkdownRange(Max(0, First[B]), Max(0, I));
-          Raw[B] := not Locked[B] and ((Comparable(MarkdownToHTML(Canonical, [imoInlineHTML, imoNoFootnotes])) <> Comparable(Blocks[B].HTML)) or
+          Raw[B] := not Locked[B] and ((ComparableHTML(MarkdownToHTML(Canonical, [imoInlineHTML, imoNoFootnotes])) <> ComparableHTML(Blocks[B].HTML)) or
             (Pos('<!--', Copy(S, Blocks[B].First, Blocks[B].Count)) > 0));
         end;
     end;
@@ -5802,9 +6030,9 @@ begin
   Result := Result + Copy(FMarkdownSource, P, MaxInt);
 end;
 
-function TInkRichEdit.MarkdownRange(AFirst, AEnd: integer): string;
+function TInkRichEdit.MarkdownRange(AFirst, AEnd: integer; AClip: boolean; AInline: boolean): string;
 var
-  i, PS, CS, CE, NCells: integer;
+  i, PS, CS, CE, NCells, ListBase, ListLevel: integer;
   Kind, PrevKind: TInkParaKind;
   Lines: TStringList;
   InFence: boolean;
@@ -6060,7 +6288,34 @@ const
       Result := Result + FChars[K];
   end;
 
+  { A list item's depth.  A clipped list starts at the left margin and
+    steps in one level at a time, or deep items would read as code. }
+  function LevelOf(AIndex: integer): integer;
+  begin
+    Result := ParaLevelAt(AIndex);
+    if not AClip then Exit;
+    if not (PrevKind in [ipkBullet, ipkNumber]) then
+    begin
+      ListBase := Result;
+      ListLevel := -1;
+    end
+    else if Result < ListBase then
+      ListBase := Result;
+    Result := Min(Result - ListBase, ListLevel + 1);
+    ListLevel := Result;
+  end;
+
 begin
+  if AInline then
+  begin
+    { part of one paragraph: its words, without the block's marker }
+    Kind := ParaKindAt(AFirst);
+    if Kind in [ipkCode, ipkSource] then Exit(RawText(AFirst, AEnd - 1));
+    Kind := ipkText;
+    Exit(InlineMD(AFirst, AEnd - 1));
+  end;
+  ListBase := 0;
+  ListLevel := -1;
   Lines := TStringList.Create;
   try
     PrevKind := ipkText;
@@ -6106,9 +6361,9 @@ begin
         ipkBullet:
           { three spaces per level: deep enough to nest under "1. " as well
             as under "- ", and never deep enough to read as indented code }
-          Lines.Add(StringOfChar(' ', 3 * ParaLevelAt(PS)) + '- ' + InlineMD(PS, i - 1));
+          Lines.Add(StringOfChar(' ', 3 * LevelOf(PS)) + '- ' + InlineMD(PS, i - 1));
         ipkNumber:
-          Lines.Add(StringOfChar(' ', 3 * ParaLevelAt(PS)) + IntToStr(ParaNumber(PS)) + '. ' + InlineMD(PS, i - 1));
+          Lines.Add(StringOfChar(' ', 3 * LevelOf(PS)) + IntToStr(ParaNumber(PS)) + '. ' + InlineMD(PS, i - 1));
         ipkQuote:
           Lines.Add('> ' + InlineMD(PS, i - 1));
         ipkCode:
@@ -6179,15 +6434,8 @@ begin
 end;
 
 function TInkRichEdit.PlainText: string;
-var
-  i: integer;
 begin
-  Result := '';
-  for i := 0 to CharCount - 1 do
-    if FChars[i] = #10 then
-      Result := Result + LineEnding
-    else
-      Result := Result + FChars[i];
+  Result := TextRange(0, CharCount);
 end;
 
 end.
