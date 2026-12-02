@@ -225,6 +225,7 @@ type
     { the unedited source blocks that hold AFirst..AEnd: their characters
       AFrom..ATo and their bytes in the loaded Markdown }
     function SourceBlocks(AFirst, AEnd: integer; out AFrom, ATo: integer; out ASource: string): boolean;
+    function SelMarkdownText(AFolds: boolean): string;
     procedure CopySelection(AMarkdown: boolean);
     procedure MenuClick(Sender: TObject);
     function IsCellBreak(AIndex: integer): boolean;
@@ -377,7 +378,7 @@ type
       without the block's marker.  A cut table keeps its head row, and a
       cut code block its fence. }
     function SelMarkdown: string;
-    { the selection as HTML, from SelMarkdown }
+    { the selection as HTML: SelMarkdown, with a <details> as its drawn text }
     function SelHTML: string;
     procedure Undo;
     procedure Redo;
@@ -530,6 +531,7 @@ resourcestring
 
 procedure MarkdownHTMLToParagraphs(const H: string; AOut: TStrings; AListLevel: integer = 0); forward;
 function ComparableHTML(H: string): string; forward;
+function MarkdownEditBlocks(const S: string): TInkMarkdownBlocks; forward;
 
 const
   cMargin = 3;
@@ -998,7 +1000,7 @@ var
     Expected := UTF8Copy(DisplayText, 1, GetSelStart) + Marker + UTF8Copy(DisplayText, GetSelStart + 1, MaxInt);
     FirstByte := 1;
     EndByte := Length(Source) + 1;
-    Blocks := MarkdownBlocks(Source, [imoInlineHTML, imoNoFootnotes]);
+    Blocks := MarkdownEditBlocks(Source);
     BlockID := 0;
     if GetSelStart < CharCount then BlockID := FAttrs[GetSelStart].MarkdownBlock
     else if CharCount > 0 then BlockID := FAttrs[CharCount - 1].MarkdownBlock;
@@ -1627,6 +1629,10 @@ begin
   else if CharCount > 0 then B := FAttrs[CharCount - 1].MarkdownBlock;
   if B = FOpenBlock then Exit;
   if (FOpenBlock = 0) and not LockedAt(Min(FCaret, CharCount - 1)) then Exit;
+  { a selection that ends in a drawn block selects it as drawn: Select All
+    in a document that ends with one keeps its selection.  A read-only
+    editor has no use for the source either. }
+  if (FOpenBlock = 0) and (FReadOnly or (FAnchor <> FCaret)) then Exit;
   { opening and closing is not an edit: the document is as modified as it
     was, and the host hears nothing; typing inside the block says so itself }
   FSyncing := True;
@@ -4327,6 +4333,13 @@ begin
 end;
 
 function TInkRichEdit.SelMarkdown: string;
+begin
+  Result := SelMarkdownText(True);
+end;
+
+{ SelMarkdown.  AFolds off writes a <details> as the paragraphs it is drawn
+  as, for the HTML that goes beside the Markdown. }
+function TInkRichEdit.SelMarkdownText(AFolds: boolean): string;
 const
   Options = [imoInlineHTML, imoNoFootnotes];
   Marks = ['*', '_', '`', '~'];
@@ -4348,6 +4361,50 @@ var
   begin
     Slice := Tidy(T);
     Result := (Slice <> '') and (ComparableHTML(MarkdownToHTML(Slice, Options)) = Want);
+  end;
+
+  { a <details> block that starts at AIndex and is selected to its end }
+  function WholeFold(AIndex: integer; out ALast: integer): boolean;
+  var
+    B, First: integer;
+  begin
+    Result := False;
+    if not AFolds or not LockedAt(AIndex) then Exit;
+    B := FAttrs[AIndex].MarkdownBlock;
+    if (AIndex > 0) and (FAttrs[AIndex - 1].MarkdownBlock = B) then Exit;
+    if LowerCase(Copy(TrimLeft(BlockSource(B)), 1, 8)) <> '<details' then Exit;
+    BlockRange(B, First, ALast);
+    if (ALast > First) and (ALast < CharCount) and (FChars[ALast - 1] = #10) then Dec(ALast);
+    Result := ALast <= E;
+  end;
+
+  { The selection written out.  A whole <details> goes as its source: as
+    Markdown it would be its summary in bold, and no fold. }
+  function Written: string;
+  var
+    F0, L0, B, Skip: integer;
+    Piece: string;
+  begin
+    Result := '';
+    F0 := S;
+    while F0 < E do
+    begin
+      if WholeFold(F0, L0) then Piece := BlockSource(FAttrs[F0].MarkdownBlock)
+      else
+      begin
+        L0 := F0;
+        repeat
+          B := FAttrs[L0].MarkdownBlock;
+          while (L0 < E) and (FAttrs[L0].MarkdownBlock = B) do Inc(L0);
+        until (L0 >= E) or WholeFold(L0, Skip);
+        Piece := MarkdownRange(F0, L0, True, InPara);
+        if F0 = S then Piece := Head + Piece;
+      end;
+      if Result <> '' then Result := Result + LineEnding + LineEnding;
+      Result := Result + Tidy(Piece);
+      F0 := L0;
+      while (F0 < E) and (FChars[F0] = #10) and not FAttrs[F0].HardBreak do Inc(F0);
+    end;
   end;
 
 begin
@@ -4390,7 +4447,7 @@ begin
       Head := MarkdownRange(F, L, True);
     end;
   end;
-  Result := Tidy(Head + MarkdownRange(S, E, True, InPara));
+  Result := Written;
   { the writer's own spelling when it reads the same }
   if (Head <> '') or not SourceBlocks(S, E, F, L, Part) then Exit;
   Want := ComparableHTML(MarkdownToHTML(Result, Options));
@@ -4433,7 +4490,7 @@ function TInkRichEdit.SelHTML: string;
 var
   M: string;
 begin
-  M := SelMarkdown;
+  M := SelMarkdownText(False);
   if M = '' then Result := ''
   else
     Result := MarkdownToHTML(M, [imoInlineHTML]);
@@ -4456,7 +4513,10 @@ begin
   if M <> '' then
   begin
     gClipSent := M;
-    InkCopyText(M, MarkdownToHTML(M, [imoInlineHTML]));
+    { the HTML beside it: a <details> as its drawn text, not as tags }
+    if Pos('<details', LowerCase(M)) > 0 then InkCopyText(M, SelHTML)
+    else
+      InkCopyText(M, MarkdownToHTML(M, [imoInlineHTML]));
   end
   else
   begin
@@ -5852,6 +5912,60 @@ begin
   end;
 end;
 
+{ The source blocks as the editor keeps them.  Markdown ends an HTML block at
+  a blank line, so a <details> written with blank lines inside comes as an
+  opening block, its content and a closing block.  Here it is one block again,
+  up to the close that matches, and is drawn and kept as one. }
+function MarkdownEditBlocks(const S: string): TInkMarkdownBlocks;
+var
+  B, J, K, N, Depth: integer;
+
+{ how often ATag is written in a block; a tag shown in a code block is text }
+  function Tags(const ABlock: TInkMarkdownBlock; const ATag: string): integer;
+  var
+    Body: string;
+    P: integer;
+  begin
+    Result := 0;
+    if Copy(ABlock.HTML, 1, 4) = '<pre' then Exit;
+    Body := LowerCase(Copy(S, ABlock.First, ABlock.Count));
+    P := Pos(ATag, Body);
+    while P > 0 do
+    begin
+      Inc(Result);
+      P := PosEx(ATag, Body, P + 1);
+    end;
+  end;
+
+begin
+  Result := MarkdownBlocks(S, [imoInlineHTML, imoNoFootnotes]);
+  N := 0;
+  B := 0;
+  while B <= High(Result) do
+  begin
+    Result[N] := Result[B];
+    if LowerCase(Copy(TrimLeft(Copy(S, Result[B].First, 12)), 1, 8)) = '<details' then
+    begin
+      Depth := 0;
+      J := B;
+      repeat
+        Inc(Depth, Tags(Result[J], '<details') - Tags(Result[J], '</details'));
+        Inc(J);
+      until (Depth <= 0) or (J > High(Result));
+      { one that is never closed stays as it was: its opening line alone }
+      if Depth <= 0 then
+      begin
+        for K := B + 1 to J - 1 do Result[N].HTML := Result[N].HTML + Result[K].HTML;
+        Result[N].Count := Result[J - 1].First + Result[J - 1].Count - Result[N].First;
+        B := J - 1;
+      end;
+    end;
+    Inc(N);
+    Inc(B);
+  end;
+  SetLength(Result, N);
+end;
+
 { Source blocks the editor cannot represent stay visible as literal Markdown.
   They can still be edited without discarding images, tasks or table alignment. }
 procedure TInkRichEdit.LoadMarkdown(const S: string; const ABaseURI: string);
@@ -5867,7 +5981,7 @@ begin
   FImageBase := ABaseURI;
   FOpenBlock := 0;
   ClearImages;
-  Blocks := MarkdownBlocks(S, [imoInlineHTML, imoNoFootnotes]);
+  Blocks := MarkdownEditBlocks(S);
   SetLength(Raw, Length(Blocks));
   SetLength(Locked, Length(Blocks));
   { an HTML block - a <p align="center"> of pictures, a <details>, an
