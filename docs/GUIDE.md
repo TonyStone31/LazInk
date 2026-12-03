@@ -372,6 +372,14 @@ else - a preview loaded again on every edit, a help pane - sets
 `KeepHistory := False`: only the page showing is held, so the loads do not
 pile up, and Back and Forward do nothing.
 
+HTML a program made from Markdown (a diff of two versions of a README, say)
+can keep the look Markdown gets, with its code, quotes, tables and rules:
+`Page.LoadHTML(S, BaseURL, True)`.
+
+A new `Font` (size or color), `StyleSheet` or background color is taken by
+the page showing at once.  It is styled again and keeps the reader at the
+same words, so a zoom or a theme change needs no reload.
+
 **Finding:** Ctrl+F opens a find bar at the top right of the page - it finds
 as you type, Enter or F3 goes to the next match and Shift with either to the
 one before, Esc closes it. From code: `Find(Text, Options)`, `FindCount`,
