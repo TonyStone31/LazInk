@@ -1150,7 +1150,8 @@ begin
   FImageCache.OwnsObjects := True;
   FImageCache.CaseSensitive := True;
   FImageCache.Sorted := True;
-  FRenderCache := THTMLLayoutCache.Create;
+  { Keep layouts for revisited blocks on long pages, within the cache's byte budget. }
+  FRenderCache := THTMLLayoutCache.Create(2048);
   FStyleSheet := TStringList.Create;
   FStyleSheet.OnChange := @StyleSheetChanged;
   FHistory := TStringList.Create;
