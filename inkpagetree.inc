@@ -915,7 +915,7 @@ begin
   FStyler.Media.Width := AWidth;
   { the control's own say first; the host's sheet and the page's win }
   FStyler.AddSheet(ImageFitSheet);
-  if FTextFormat = itfMarkdown then FStyler.AddSheet(MarkdownSheet);
+  if (FTextFormat = itfMarkdown) or FMarkdownLook then FStyler.AddSheet(MarkdownSheet);
   if FStyleSheet.Count > 0 then FStyler.AddSheet(FStyleSheet.Text, FLocation);
   FStyler.AddDocumentSheets(FDocument, FLocation);
   FStyler.Compute(FDocument);

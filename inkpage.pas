@@ -310,6 +310,8 @@ type
     FHistoryIndex: integer;
     FKeepHistory: boolean;
     FTextFormat: TInkTextFormat;
+    { an HTML page drawn with the look Markdown gets (LoadHTML's AMarkdownLook) }
+    FMarkdownLook: boolean;
     FStyleSheet: TStringList;
     FMarkdownRawHTML, FMarkdownInlineHTML: boolean;
     FLayoutDirty: boolean;
@@ -543,7 +545,10 @@ type
     destructor Destroy; override;
     procedure LoadFromFile(const FileName: string);
     procedure LoadFromURL(const URL: string);
-    procedure LoadHTML(const HTML: string; const BaseURL: string = '');
+    { HTML; relative links and images are resolved against BaseURL.  With
+      AMarkdownLook the page is drawn the way a Markdown page is (code,
+      quotes, tables and rules), for HTML a program made from Markdown }
+    procedure LoadHTML(const HTML: string; const BaseURL: string = ''; AMarkdownLook: boolean = False);
     { Markdown, read the way GitHub reads it; relative links and images are
       resolved against BaseURL }
     procedure LoadMarkdown(const Markdown: string; const BaseURL: string = '');
@@ -1596,7 +1601,10 @@ end;
 
 procedure TInkCustomPage.StyleSheetChanged(Sender: TObject);
 begin
-  Parse;
+  { a page shown is styled again where it is, not sent back to the top }
+  if FSource <> '' then Reread
+  else
+    Parse;
 end;
 
 procedure TInkCustomPage.SetMarkdownRawHTML(AValue: boolean);
@@ -1655,11 +1663,12 @@ begin
   end;
 end;
 
-procedure TInkCustomPage.LoadHTML(const HTML: string; const BaseURL: string);
+procedure TInkCustomPage.LoadHTML(const HTML: string; const BaseURL: string; AMarkdownLook: boolean);
 begin
   FLocation := BaseURL;
   FSource := HTML;
   FTextFormat := itfHTML;
+  FMarkdownLook := AMarkdownLook;
   Parse;
   AddTextHistory;
   Navigated;
@@ -1765,6 +1774,7 @@ begin
   FLocation := BaseURL;
   FSource := Markdown;
   FTextFormat := itfMarkdown;
+  FMarkdownLook := False;
   Parse;
   AddTextHistory;
   Navigated;
@@ -1824,6 +1834,7 @@ begin
     if (Ext = '.md') or (Ext = '.markdown') then FTextFormat := itfMarkdown
     else
       FTextFormat := itfHTML;
+    FMarkdownLook := False;
     Parse;
   end;
   if Anchor <> '' then JumpToAnchor(Anchor)
@@ -1896,6 +1907,7 @@ type
   TInkHistoryDoc = class
     Source, Base: string;
     Format: TInkTextFormat;
+    MarkdownLook: boolean;
   end;
 
 procedure TInkCustomPage.AddHistory(const URL: string; ADoc: TObject);
@@ -1915,6 +1927,7 @@ begin
   Doc.Source := FSource;
   Doc.Base := FLocation;
   Doc.Format := FTextFormat;
+  Doc.MarkdownLook := FMarkdownLook;
   AddHistory(FLocation, Doc);
 end;
 
@@ -1929,6 +1942,7 @@ begin
     FLocation := Doc.Base;
     FSource := Doc.Source;
     FTextFormat := Doc.Format;
+    FMarkdownLook := Doc.MarkdownLook;
     Parse;
     Navigated;
   end
@@ -2237,12 +2251,36 @@ end;
 
 procedure TInkCustomPage.Reread;
 var
-  Keep: integer;
+  Keep, Anchor, Into, Tall, Count: integer;
+  R: TRect;
 begin
   Keep := ScrollY;
+  { the block at the top of the view, and how far into it: a new font size
+    or sheet moves everything, and the reader stays at the same words }
+  Anchor := -1;
+  Into := 0;
+  Tall := 1;
+  Count := 0;
+  if (Keep > 0) and (FSource <> '') then
+  begin
+    Layout;
+    Count := FBlocks.Count;
+    Anchor := TreeBlockAt(0, Keep, True);
+    if Anchor >= 0 then
+    begin
+      R := TInkPageBlock(FBlocks[Anchor]).Bounds;
+      Into := Keep - R.Top;
+      Tall := Max(1, R.Bottom - R.Top);
+    end;
+  end;
   Parse;
   Layout;
-  FScroll.Position := Keep;
+  if (Anchor >= 0) and (FBlocks.Count = Count) then
+  begin
+    R := TInkPageBlock(FBlocks[Anchor]).Bounds;
+    Keep := R.Top + MulDiv(Into, Max(1, R.Bottom - R.Top), Tall);
+  end;
+  FScroll.Position := EnsureRange(Keep, 0, Max(0, FContentHeight - ClientHeight));
 end;
 
 procedure TInkCustomPage.SetColorScheme(AValue: TInkColorScheme);
@@ -2782,7 +2820,11 @@ end;
 procedure TInkCustomPage.FontChanged(Sender: TObject);
 begin
   inherited;
-  InvalidateLayout(0);
+  { the font's size and color go into the styles, so a page shown is styled
+    again in place, as it is for a new background color }
+  if (FStyler <> nil) and (FSource <> '') then Reread
+  else
+    InvalidateLayout(0);
 end;
 
 function TInkCustomPage.HitTestLink(X, Y: integer; out ABlock: integer; out AHit: THTMLHitInfo): boolean;
