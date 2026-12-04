@@ -1247,6 +1247,26 @@ procedure TInkCustomPage.LaySection(S: TInkTreeSection; ALeft, AWidth: integer; 
     for I := 0 to Box.Count - 1 do Place(Box[I]);
   end;
 
+  { a section only moved, by DY: its blocks and the words measured in them
+    move along, instead of being placed and measured again - a message put
+    in at the top of a long chat moves every one under it }
+  procedure Moved(Box: TInkBox; DY: integer);
+  var
+    I: integer;
+    B: TInkPageBlock;
+  begin
+    B := TInkPageBlock(Box.Data);
+    if B <> nil then
+    begin
+      Types.OffsetRect(B.Bounds, 0, DY);
+      Types.OffsetRect(B.TextBounds, 0, DY);
+      if Box.Kind <> ibkText then Types.OffsetRect(B.ImageRect, 0, DY);
+      if B.RunsReady then
+        for I := 0 to B.RunCount - 1 do Inc(B.Runs[I].Top, DY);
+    end;
+    for I := 0 to Box.Count - 1 do Moved(Box[I], DY);
+  end;
+
 begin
   StyleSection(S);
   Inc(Y, Max(Pending, S.GapBefore));
@@ -1257,7 +1277,7 @@ begin
     if (S.Layout <> nil) and (S.Layout.Root <> nil) and (Y <> S.Top) then
     begin
       S.Layout.Root.Shift(0, Y - S.Top);
-      Place(S.Layout.Root);
+      Moved(S.Layout.Root, Y - S.Top);
     end;
     S.Top := Y;
   end

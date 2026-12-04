@@ -532,7 +532,8 @@ end;
 
 function DefaultHTMLOptions(ASuperSubScriptRatio: double; AScale: integer): THTMLOptions;
 begin
-  FillChar(Result, SizeOf(Result), 0);
+  { Default, not FillChar: the record holds a string }
+  Result := Default(THTMLOptions);
   Result.SuperSubScriptRatio := ASuperSubScriptRatio;
   Result.Scale := AScale;
   Result.LineSpacing := 0;

@@ -90,6 +90,8 @@ type
     FStyles: TFPObjectList;
     FShare: TFPObjectHashTable;
     FInfos: TFPList;
+    { infos Forget marked as gone and has not yet taken out of FInfos }
+    FForgotten: integer;
     FHintRules: TFPObjectHashTable;
     FOrder: integer;
     FUAOrder: integer;
@@ -147,6 +149,8 @@ type
     { how many elements have styles; ReleaseTo forgets those added after }
     function Mark: integer;
     procedure ReleaseTo(AMark: integer);
+    { takes the infos Forget marked out of the list }
+    procedure Sweep;
     { ARoot's elements forgotten, wherever they are among the others - a
       memo's message taken out of the middle }
     procedure Forget(ARoot: TInkNode);
@@ -4283,12 +4287,14 @@ begin
     Dispose(PInfo(FInfos[I]));
   end;
   FInfos.Clear;
+  FForgotten := 0;
   FShare.Clear;
   FStyles.Clear;
 end;
 
 function TInkStyler.Mark: integer;
 begin
+  Sweep;
   Result := FInfos.Count;
 end;
 
@@ -4300,15 +4306,19 @@ begin
   for I := FInfos.Count - 1 downto Max(0, AMark) do
   begin
     if PInfo(FInfos[I])^.Node <> nil then PInfo(FInfos[I])^.Node.Info := nil;
+    if PInfo(FInfos[I])^.Index = -1 then Dec(FForgotten);
     Dispose(PInfo(FInfos[I]));
     FInfos.Delete(I);
   end;
 end;
 
+{ The infos are only marked here and taken out of the list once they are
+  half of it: a memo of thousands of messages replacing one at a time went
+  through the whole list for each.  Mark sweeps first, so it still counts
+  only the live ones; a Forget between Mark and ReleaseTo is not allowed. }
 procedure TInkStyler.Forget(ARoot: TInkNode);
 var
   N: TInkNode;
-  I, K: integer;
 begin
   N := ARoot;
   while N <> nil do
@@ -4317,10 +4327,21 @@ begin
     begin
       { marked to go: a styled element's Index is never below 1 }
       PInfo(N.Info)^.Index := -1;
+      { the node may be freed before the sweep }
+      PInfo(N.Info)^.Node := nil;
       N.Info := nil;
+      Inc(FForgotten);
     end;
     N := N.NextInTree(ARoot);
   end;
+  if FForgotten > Max(256, FInfos.Count div 2) then Sweep;
+end;
+
+procedure TInkStyler.Sweep;
+var
+  I, K: integer;
+begin
+  if FForgotten = 0 then Exit;
   K := 0;
   for I := 0 to FInfos.Count - 1 do
     if PInfo(FInfos[I])^.Index = -1 then Dispose(PInfo(FInfos[I]))
@@ -4330,6 +4351,7 @@ begin
       Inc(K);
     end;
   FInfos.Count := K;
+  FForgotten := 0;
 end;
 
 procedure TInkStyler.BuildInfos(ARoot: TInkNode; AFrom: integer);

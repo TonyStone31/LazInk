@@ -1922,7 +1922,7 @@ begin
         (Box.Style.Keyword('grid-row-end') = 'auto') then
       begin
         { grid-area: name sets all four to the name }
-        Line(V, V + '-end', NRows, Items[I].Row, Items[I].RowSpan, True);
+        Line(V, V + '-end', Max(Length(Rows), ARows), Items[I].Row, Items[I].RowSpan, True);
         Line(V, V + '-end', NCols, Items[I].Col, Items[I].ColSpan, False);
       end
       else

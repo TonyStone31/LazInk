@@ -188,13 +188,13 @@ begin
   if TagIndex = nil then
   begin
     TagIndex := TFPHashList.Create;
-    for T := Succ(tgNone) to High(TTag) do TagIndex.Add(TagNames[T], Pointer(PtrInt(Ord(T))));
+    for T := Succ(tgNone) to High(TTag) do TagIndex.Add(TagNames[T], Pointer(PtrUInt(Ord(T))));
   end;
   if System.Length(AName) > 255 then Exit(tgNone);
   P := TagIndex.Find(AName);
   if P = nil then Result := tgNone
   else
-    Result := TTag(PtrInt(P));
+    Result := TTag(PtrUInt(P));
 end;
 
 function NodeTag(N: TInkNode): TTag; inline;
