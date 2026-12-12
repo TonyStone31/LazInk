@@ -6294,13 +6294,26 @@ const
     Result := Delimiter + Padding + Result + Padding + Delimiter;
   end;
 
+  { text or a code span that emphasis can be written around in one piece }
+  function Plain(K: integer; AStyle: TFontStyles): boolean;
+  begin
+    Result := (FChars[K] <> #10) and (FAttrs[K].TaskState < 0) and (FAttrs[K].ImageSource = '') and (FAttrs[K].Link = '') and
+      (FAttrs[K].Script = isNormal) and not (fsUnderline in FAttrs[K].Style) and (FAttrs[K].Style * [fsBold, fsItalic, fsStrikeOut] = AStyle);
+  end;
+
+  function IsCode(K: integer): boolean;
+  begin
+    Result := (FAttrs[K].Face <> '') and (FAttrs[K].Kind <> ipkCode);
+  end;
+
   { the paragraph's characters as Markdown inline text }
   function InlineMD(AFrom, ATo: integer): string;
   var
-    K, J, RunEnd: integer;
+    K, J, RunEnd, GroupEnd: integer;
     A: TInkAttr;
     Txt, Piece, Leading, Trailing: string;
-    LineStart: boolean;
+    LineStart, Code: boolean;
+    Emph: TFontStyles;
   begin
     Result := '';
     Tildes := 0;
@@ -6318,6 +6331,56 @@ const
         Continue;
       end;
       A := FAttrs[K];
+      { emphasis over text and code spans together - **a `b` c** - is
+        written once around all of it; a code span cannot hold the marks }
+      Emph := A.Style * [fsBold, fsItalic, fsStrikeOut];
+      if (Emph <> []) and Plain(K, Emph) then
+      begin
+        GroupEnd := K;
+        while (GroupEnd + 1 <= ATo) and Plain(GroupEnd + 1, Emph) do
+          Inc(GroupEnd);
+        J := K;
+        while (J <= GroupEnd) and not IsCode(J) do Inc(J);
+        if J <= GroupEnd then
+        begin
+          { spaces at either end go outside the marks }
+          Leading := '';
+          Trailing := '';
+          RunEnd := GroupEnd;
+          while (K < RunEnd) and not IsCode(K) and (FChars[K] = ' ') do
+          begin
+            Leading := Leading + ' ';
+            Inc(K);
+          end;
+          while (RunEnd > K) and not IsCode(RunEnd) and (FChars[RunEnd] = ' ') do
+          begin
+            Trailing := Trailing + ' ';
+            Dec(RunEnd);
+          end;
+          Txt := '';
+          J := K;
+          while J <= RunEnd do
+          begin
+            Code := IsCode(J);
+            Piece := '';
+            while (J <= RunEnd) and (IsCode(J) = Code) do
+            begin
+              Piece := Piece + FChars[J];
+              Inc(J);
+            end;
+            if Code then Txt := Txt + CodeSpan(Piece)
+            else
+              Txt := Txt + EscapeMD(Piece);
+          end;
+          if fsBold in Emph then Txt := '**' + Txt + '**';
+          if fsItalic in Emph then Txt := '*' + Txt + '*';
+          if fsStrikeOut in Emph then Txt := '~~' + Txt + '~~';
+          Result := Result + Leading + Txt + Trailing;
+          LineStart := False;
+          K := GroupEnd + 1;
+          Continue;
+        end;
+      end;
       RunEnd := K;
       while (RunEnd + 1 <= ATo) and (FChars[RunEnd + 1] <> #10) and SameInkAttr(FAttrs[RunEnd + 1], A) do
         Inc(RunEnd);
