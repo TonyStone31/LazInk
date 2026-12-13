@@ -136,6 +136,9 @@ type
     { laid out as written, and cut off at the edge - code, or a memo with
       WordWrap off }
     NoWrap: boolean;
+    { overflow-wrap: a word too wide for the line is broken.  MinBreaks: and
+      a column may be squeezed to that, as with the value anywhere }
+    BreakWords, MinBreaks: boolean;
     { with NoWrap: the cut line ends in "..." - text-overflow: ellipsis }
     Ellipsize: boolean;
     Bold: boolean;
@@ -1446,6 +1449,7 @@ begin
   B := TInkPageBlock(FBlocks[Index]);
   Result.LineHeight := B.LineHeight;
   Result.NoWrap := B.NoWrap;
+  Result.BreakWords := B.BreakWords;
   Result.Ellipsis := B.Ellipsize;
   { a link in the tree layout wears what its CSS says, underline and all }
   if B.Tree then
@@ -2702,7 +2706,9 @@ begin
   R := B.Bounds;
   OffsetRect(R, 0, -FScroll.Position);
   BlockFont(ACanvas, B);
-  if B.BackColor <> clNone then
+  { in the tree layout the boxes and the entry's band are painted already:
+    filled again here, a cell would cover words reaching in from the one before }
+  if (B.BackColor <> clNone) and not B.Tree then
   begin
     ACanvas.Brush.Color := B.BackColor;
     ACanvas.Brush.Style := bsSolid;

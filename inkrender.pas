@@ -155,6 +155,8 @@ type
     { code: the text is laid out as it was written and cut off at the edge
       rather than wrapped }
     NoWrap: boolean;
+    { a word wider than the line is broken where the line ends }
+    BreakWords: boolean;
     { with NoWrap: a line that does not fit ends in EllipsisText (U+2026
       unless set) instead of stopping halfway through a letter.  A short
       string, as the record is hashed and compared bytewise. }
@@ -1026,8 +1028,9 @@ begin
   if fsStrikeOut in Options.BaseFont.Style then Inc(StyleBits, 8);
   S := Options.BaseFont.Name + '|' + IntToStr(Options.BaseFont.Height) + '|' + IntToStr(Options.BaseFont.Color) + '|' + IntToStr(StyleBits) +
     '|' + IntToStr(Options.Scale) + '|' + IntToStr(Options.LineSpacing) + '|' + IntToStr(Options.LineHeight) + '|' + IntToStr(Ord(Options.NoWrap)) +
-    '|' + IntToStr(Ord(Options.Ellipsis)) + Options.EllipsisText + '|' + IntToStr(Options.Height) + '|' + IntToStr(integer(Options.VertAlign)) +
-    '|' + IntToStr(Options.Borders.Left) + '|' + IntToStr(Options.Borders.Top) + '|' + IntToStr(Options.Borders.Right) + '|' + IntToStr(Options.Borders.Bottom);
+    IntToStr(Ord(Options.BreakWords)) + '|' + IntToStr(Ord(Options.Ellipsis)) + Options.EllipsisText + '|' + IntToStr(Options.Height) +
+    '|' + IntToStr(integer(Options.VertAlign)) + '|' + IntToStr(Options.Borders.Left) + '|' + IntToStr(Options.Borders.Top) + '|' +
+    IntToStr(Options.Borders.Right) + '|' + IntToStr(Options.Borders.Bottom);
   Result := HashSource(S);
 end;
 
@@ -2529,6 +2532,7 @@ var
   EllSz: TSize;
   EllText: string;
   Limit, EK, WordW, Tail, TailBytes: integer;
+  WordCut: boolean;
   C: cardinal;
   L: TInkRenderLine;
 
@@ -2597,6 +2601,45 @@ var
       if Ended then Exit;
     end;
   end;
+
+  { How many bytes from the start of ARun's text fit into ARoom: whole code
+    points, with the marks that belong to them, 0 when not even one fits. }
+  function FittingBytes(ARun: TInkRenderRun; ARoom: integer): integer;
+  var
+    Ends: array of integer;
+    S: string;
+    Q, N, Lo, Hi, Mid, QBytes: integer;
+    CC: cardinal;
+  begin
+    S := ARun.Text;
+    SetLength(Ends, Length(S) + 1);
+    Ends[0] := 0;
+    N := 0;
+    Q := 1;
+    while Q <= Length(S) do
+    begin
+      CC := CodepointAt(S, Q, QBytes);
+      Inc(Q, QBytes);
+      { combining marks, joiners and variation selectors stay with the
+        character before them }
+      if (N = 0) or not (((CC >= $300) and (CC <= $36F)) or (CC = $200D) or ((CC >= $FE00) and (CC <= $FE0F))) then Inc(N);
+      Ends[N] := Q - 1;
+    end;
+    Lo := 0;
+    Hi := N;
+    while Lo < Hi do
+    begin
+      Mid := (Lo + Hi + 1) div 2;
+      ARun.Text := Copy(S, 1, Ends[Mid]);
+      if MeasureRun(Canvas, ARun).cx <= ARoom then Lo := Mid
+      else
+        Hi := Mid - 1;
+    end;
+    { a line takes one character, however narrow it is }
+    if (Lo = 0) and (Count = 0) then Lo := 1;
+    Result := Ends[Lo];
+  end;
+
   { every run on the line is placed so its baseline is at the same height:
     the largest ascent on the line.  The line is that plus the largest
     descent, which is what makes a heading and small text sit together. }
@@ -2891,6 +2934,28 @@ begin
           Inc(WordW, FollowingWidth(I + 1));
         if X + WordW > FOpt.Width - FOpt.Borders.Right then FinishLine;
       end;
+      { still too wide: what fits goes on this line, the rest on the next }
+      WordCut := False;
+      if FOpt.BreakWords and not FOpt.NoWrap and not Pill and not R.IsImage and (R.Check = 0) and (Atom[1] <> ' ') and (Atom[1] <> #9) and
+        (X + W > FOpt.Width - FOpt.Borders.Right) then
+      begin
+        EK := FittingBytes(R, FOpt.Width - FOpt.Borders.Right - X);
+        if EK = 0 then
+        begin
+          P := Start;
+          FinishLine;
+          Continue;
+        end;
+        if EK < Length(Atom) then
+        begin
+          WordCut := True;
+          P := Start + EK;
+          SetLength(Atom, EK);
+          R.Text := Atom;
+          Sz := MeasureRun(Canvas, R);
+          W := Sz.cx;
+        end;
+      end;
       if Count = 0 then First := Length(FLayout.FRuns);
       if R.IsImage and R.ImageMiddle then
       begin
@@ -2981,7 +3046,7 @@ begin
         MaxLineH := Max(MaxLineH, RunAsc + RunDesc);
       { where the next break may fall: after whitespace, or after a CJK
         character, which needs no space to break beside }
-      CanBreak := (Atom[1] = ' ') or (Atom[1] = #9) or R.IsImage or (R.Check in [1, 2]);
+      CanBreak := WordCut or (Atom[1] = ' ') or (Atom[1] = #9) or R.IsImage or (R.Check in [1, 2]);
       if not CanBreak then
       begin
         Bytes := 1;

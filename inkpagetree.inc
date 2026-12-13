@@ -99,6 +99,7 @@ begin
   O.Scale := 100;
   O.LineHeight := B.LineHeight;
   O.NoWrap := B.NoWrap;
+  O.BreakWords := B.BreakWords;
   O.Ellipsis := B.Ellipsize;
   O.CSSLines := True;
   B.MarkerWidth := 0;
@@ -165,6 +166,7 @@ begin
     { laid out a pixel wide, every word is a line: the widest is the
       narrowest the words can be }
     O.NoWrap := False;
+    O.BreakWords := B.MinBreaks;
     Sz := HTMLTextExtentOpt(Canvas, Rect(0, 0, 1, 0), [], Src, O);
     AMin := Min(AMax, Sz.cx);
   end;
@@ -298,6 +300,18 @@ var
     Out_ := Out_ + AText;
   end;
 
+  { overflow-wrap, or word-break, of some of the words: it then goes for all
+    the long words of the block }
+  procedure LongWords(S: TInkStyle);
+  var
+    K: string;
+  begin
+    K := S.Keyword('overflow-wrap') + ' ' + S.Keyword('word-break');
+    if K = 'normal normal' then Exit;
+    if (Pos('anywhere', K) > 0) or (Pos(' break-', K) > 0) then B.MinBreaks := True;
+    if B.MinBreaks or (Pos('break-word', K) > 0) then B.BreakWords := True;
+  end;
+
   { words, white space collapsed or kept as their own element says }
   procedure Words(const T: string; S: TInkStyle);
   var
@@ -306,6 +320,7 @@ var
     C: char;
     Keep: boolean;
   begin
+    LongWords(S);
     { hidden words are left out, not kept as room: a run cannot hold a gap }
     WS := S.Keyword('visibility');
     if (WS = 'hidden') or (WS = 'collapse') then Exit;
@@ -796,6 +811,8 @@ begin
   B.LineHeight := Max(0, LinePixels(Base));
   V := Base.Keyword('white-space');
   B.NoWrap := (V = 'pre') or (V = 'nowrap');
+  B.BreakWords := False;
+  B.MinBreaks := False;
   B.Pre := (V = 'pre') or (V = 'pre-wrap') or (V = 'break-spaces');
   { text-overflow: ellipsis - only on a line that cannot wrap and whose
     box clips, which is the condition a browser puts on it }

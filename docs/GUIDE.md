@@ -529,9 +529,10 @@ plain-text export removes formatting and separates table cells and rows.
 Limits: the inline controls have no stylesheet of their own - a table in a
 memo or list box takes its look from attributes in the markup, which is what
 `TInkPage` writes from a page's CSS.  No `<col>`/`<colgroup>` widths and no
-table editing tools.  Very long unbroken words can overflow a cell, and very
-narrow controls may not fit the minimum cell padding.  Use `TInkPage` for a
-full document with headings, lists and code blocks.
+table editing tools.  Very long unbroken words can overflow a cell, unless
+a style sheet says `overflow-wrap: anywhere`, and very narrow controls may not
+fit the minimum cell padding.  Use `TInkPage` for a full document with
+headings, lists and code blocks.
 
 The demo's **Markdown source** tab shows a live preview of what you type.
 

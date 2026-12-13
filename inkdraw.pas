@@ -71,6 +71,9 @@ type
     HoverUnderline: boolean;
     { code: laid out as written and cut off at the edge, never wrapped }
     NoWrap: boolean;
+    { a word wider than the line is broken where the line ends, instead of
+      running past it }
+    BreakWords: boolean;
     { with NoWrap: a line that does not fit ends in EllipsisText instead of
       stopping halfway through a letter.  '...' (U+2026) unless set. }
     Ellipsis: boolean;
@@ -302,6 +305,7 @@ begin
   Result.HoverBackColor := Options.HoverBackColor;
   Result.HoverUnderline := Options.HoverUnderline;
   Result.NoWrap := Options.NoWrap;
+  Result.BreakWords := Options.BreakWords;
   Result.Ellipsis := Options.Ellipsis;
   Result.EllipsisText := Options.EllipsisText;
   Result.OwnerState := State;
@@ -320,7 +324,7 @@ type
     Width, Height, Scale, LineSpacing, LineHeight: integer;
     Borders: TRect;
     VertAlign: TInkRenderVertAlign;
-    NoWrap: boolean;
+    NoWrap, BreakWords: boolean;
     OwnerState: TOwnerDrawState;
     Images: PtrUInt;
     ImageWidth, ImageHeight, ImageCount: integer;
@@ -441,6 +445,7 @@ begin
   Identity.Borders := Options.Borders;
   Identity.VertAlign := Options.VertAlign;
   Identity.NoWrap := Options.NoWrap;
+  Identity.BreakWords := Options.BreakWords;
   { Only odReserved1 changes layout (indent scaling). Other owner states
     are applied by PaintLayout to the current draw. }
   Identity.OwnerState := Options.OwnerState * [odReserved1];
@@ -551,6 +556,7 @@ begin
   Result.HoverBackColor := clNone;
   Result.HoverUnderline := False;
   Result.NoWrap := False;
+  Result.BreakWords := False;
   Result.Ellipsis := False;
   Result.EllipsisText := '';
   Result.OnRun := nil;
