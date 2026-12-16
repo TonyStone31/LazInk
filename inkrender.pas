@@ -576,12 +576,12 @@ end;
 { A size the LCL's way: points when positive, pixels when negative, exactly
   as TFont.Size and TFont.Height spell it.  A page whose CSS says 14px then
   gets fourteen pixels of text rather than the ten and a half points it
-  would otherwise round to. }
+  would otherwise round to.  Points go in as the height TFont.Size would
+  give: setting Size skips a font already at that size, and one that
+  arrived as a height can be a pixel off, so measuring and drawing differ. }
 procedure InkRenderApplySize(const Canvas: TCanvas; ASize: integer);
 begin
-  if ASize < 0 then Canvas.Font.Height := ASize
-  else
-    Canvas.Font.Size := ASize;
+  InkRenderApplySize(Canvas.Font, ASize);
 end;
 
 { the same, on a font of its own: a run reported to a host carries its size
@@ -591,7 +591,7 @@ procedure InkRenderApplySize(const AFont: TFont; ASize: integer);
 begin
   if ASize < 0 then AFont.Height := ASize
   else
-    AFont.Size := ASize;
+    AFont.Height := -MulDiv(ASize, AFont.PixelsPerInch, 72);
 end;
 
 { the same size, several times over, for measuring a font more finely than

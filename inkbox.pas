@@ -15,7 +15,7 @@ unit InkBox;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Types, Math;
+  Classes, SysUtils, Graphics, Controls, Types, Math, LCLType;
 
 type
   TInkBoxKind = (ibBlock, ibInline, ibLine, ibTable, ibRow, ibCell,
@@ -301,7 +301,7 @@ begin
   Old := TFont.Create;
   Old.Assign(Canvas.Font);
   Canvas.Font.Name := Style.Face;
-  Canvas.Font.Size := Max(1, Style.Size);
+  Canvas.Font.Height := -MulDiv(Max(1, Style.Size), Canvas.Font.PixelsPerInch, 72);
   Canvas.Font.Style := Style.Styles;
   H := Canvas.TextHeight('Tg');
   { TextHeight alone is not a baseline. Approximate ascent/descent once here;
@@ -347,7 +347,7 @@ begin
       end;
       Atom := Copy(R.Text, Start, P - Start);
       Canvas.Font.Name := R.Style.Face;
-      Canvas.Font.Size := Max(1, R.Style.Size);
+      Canvas.Font.Height := -MulDiv(Max(1, R.Style.Size), Canvas.Font.PixelsPerInch, 72);
       Canvas.Font.Style := R.Style.Styles;
       W := Canvas.TextWidth(Atom);
       if (X > FBounds.Left) and (X + W > FBounds.Left + AWidth) and (Atom[1] <> ' ') then
@@ -458,7 +458,7 @@ begin
     if IntersectRect(D, D, Clip) then
     begin
       Canvas.Font.Name := R.Style.Face;
-      Canvas.Font.Size := R.Style.Size;
+      Canvas.Font.Height := -MulDiv(R.Style.Size, Canvas.Font.PixelsPerInch, 72);
       Canvas.Font.Style := R.Style.Styles;
       Canvas.Font.Color := R.Style.Color;
       Canvas.TextOut(R.Bounds.Left + OffsetX, R.Baseline + OffsetY - R.Ascent, R.Text);

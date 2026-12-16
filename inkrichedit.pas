@@ -1173,7 +1173,7 @@ end;
   would make neighboring steps the same size }
 procedure TInkRichEdit.CanvasPoints(Sz: integer);
 begin
-  if FZoom = 100 then Canvas.Font.Size := Sz
+  if FZoom = 100 then HTMLFontSize(Canvas, Sz)
   else
     Canvas.Font.Height := -Max(1, Round(Sz * Canvas.Font.PixelsPerInch / 72 * FZoom / 100));
 end;
