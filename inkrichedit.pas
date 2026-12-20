@@ -1395,18 +1395,17 @@ begin
         if TInkWebP(Motion).Decoded then Result.Assign(TInkWebP(Motion).Bitmap);
         if not (TInkWebP(Motion).Decoded and TInkWebP(Motion).Animated) then FreeAndNil(Motion);
       end
-      else
+      else if Copy(Head, 1, 3) = 'GIF' then
       begin
+        { not through TPicture: the reader in FPC refuses a GIF that uses a
+          color past the end of its palette, and can crash on one whose code
+          table fills up; TInkGIF reads both, transparency too }
+        Motion := TInkGIF.Create(Data);
+        Result.Assign(TInkGIF(Motion).Bitmap);
+        if TInkGIF(Motion).FrameCount = 1 then FreeAndNil(Motion);
+      end
+      else
         Result.LoadFromStream(Data);
-        if Result.Graphic is TGIFImage then
-        begin
-          Motion := TInkGIF.Create(Data);
-          if TInkGIF(Motion).FrameCount > 1 then
-            Result.Assign(TInkGIF(Motion).Bitmap)
-          else
-            FreeAndNil(Motion);
-        end;
-      end;
       if Motion <> nil then
       begin
         FMoving.AddObject(Source, Motion);

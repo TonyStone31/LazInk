@@ -1568,8 +1568,9 @@ begin
     end;
     if Assigned(B.Animation) and (B.Bounds.Bottom >= FScroll.Position) and (B.Bounds.Top <= FScroll.Position + ClientHeight) and B.Animation.Advance then
     begin
-      B.Picture.Assign(B.Animation.Bitmap);
-      Invalidate;
+      R := B.ImageRect;
+      OffsetRect(R, 0, -FScroll.Position);
+      if HandleAllocated then LCLIntf.InvalidateRect(Handle, @R, False);
     end;
   end;
 end;
@@ -2013,13 +2014,15 @@ begin
           else
             FreeAndNil(B.WebP);
         end
-        else
-          B.Picture.LoadFromStream(ImageData);
-        if B.Picture.Graphic is TGIFImage then
+        else if Copy(ImageHeader, 1, 3) = 'GIF' then
         begin
+          { not through TPicture first: it refuses a GIF that uses a color
+            past the end of its palette, and TInkGIF reads it }
           B.Animation := TInkGIF.Create(ImageData);
           B.Picture.Assign(B.Animation.Bitmap);
-        end;
+        end
+        else
+          B.Picture.LoadFromStream(ImageData);
       end;
     except
       on E: Exception do B.Picture.Clear
@@ -2659,9 +2662,20 @@ end;
   laid out top to bottom, so a binary search finds it - and one before it,
   whose band or quote bar may reach down into view }
 procedure TInkCustomPage.Paint;
+var
+  Start, Spent: QWord;
+  I: integer;
 begin
+  Start := GetTickCount64;
   RenderTo(Canvas);
   FLastPaint := GetTickCount64;
+  { a moving picture that is slow to paint waits twice that before its next
+    frame, so scrolling and typing still get their turn }
+  Spent := FLastPaint - Start;
+  if Spent > 0 then
+    for I := 0 to FAnimated.Count - 1 do
+      if Assigned(TInkPageBlock(FAnimated[I]).Animation) then
+        TInkPageBlock(FAnimated[I]).Animation.Postpone(2 * Spent);
 end;
 
 function TInkCustomPage.EntryBand(AEntry: integer): TColor;
@@ -2720,6 +2734,7 @@ begin
     R := B.ImageRect;
     OffsetRect(R, 0, -FScroll.Position);
     if Assigned(B.WebP) then ACanvas.StretchDraw(R, B.WebP.Bitmap)
+    else if Assigned(B.Animation) then ACanvas.StretchDraw(R, B.Animation.Bitmap)
     else
       ACanvas.StretchDraw(R, B.Picture.Graphic);
     Exit;
