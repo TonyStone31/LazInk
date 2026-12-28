@@ -133,6 +133,9 @@ type
     FCaret: integer;              // 0..CharCount, a gap between characters
     FAnchor: integer;             // selection anchor; = FCaret when none
     FLines: array of TInkVisLine;
+    { the control font's em, and a list's and a code line's inset,
+      measured once before a layout or a paint }
+    FEm, FListStep, FCodeInset: integer;
     FCharX: array of integer;     // x of each character within its own line
     FCharW: array of integer;
     FLayoutValid: boolean;
@@ -261,9 +264,13 @@ type
     function Zoomed(V: integer): integer;
     function ParaKindAt(AIndex: integer): TInkParaKind;
     function ParaLevelAt(AIndex: integer): integer;
+    procedure MeasureIndents;
     function ParaIndent(AKind: TInkParaKind; ALevel: integer): integer;
     function ParaNumber(AFirst: integer): integer;
     function MeasureChar(AIndex: integer): integer;
+    function TaskBoxOptions: THTMLOptions;
+    function TaskBoxSize: TSize;
+    function TaskInMarker(AIndex: integer): boolean;
     function LineOfChar(AIndex: integer): integer;
     function CaretLine(ACaret: integer): integer;
     function LineTextWidth: integer;
@@ -720,7 +727,7 @@ end;
 { a quote's bar, a quarter em as on TInkPage's Markdown page }
 function TInkRichEdit.QuoteBarWidth: integer;
 begin
-  Result := Max(3, FontEm div 4);
+  Result := Max(3, FEm div 4);
 end;
 
 { a character of an inline code span, which sits on a shaded chip; not in a
@@ -1307,16 +1314,22 @@ begin
     Result := 0;
 end;
 
+procedure TInkRichEdit.MeasureIndents;
+begin
+  FEm := FontEm;
+  { two ems a level, as GitHub sets a list, and room for a number }
+  FListStep := Max(Canvas.TextWidth('99. '), 2 * FEm);
+  FCodeInset := Canvas.TextWidth('A') div 2 + 4;
+end;
+
 { a list marker's gutter - one more gutter per nesting level - a quote's
-  bar and inset, a code line's inset.  Measured in the control's font,
-  which it leaves on the canvas. }
+  bar and inset, a code line's inset.  MeasureIndents comes first. }
 function TInkRichEdit.ParaIndent(AKind: TInkParaKind; ALevel: integer): integer;
 begin
-  UseControlFont;
   case AKind of
-    ipkBullet, ipkNumber: Result := Canvas.TextWidth('99. ') * (ALevel + 1);
-    ipkQuote: Result := QuoteBarWidth + FontEm;
-    ipkCode: Result := Canvas.TextWidth('A') div 2 + 4;
+    ipkBullet, ipkNumber: Result := FListStep * (ALevel + 1);
+    ipkQuote: Result := QuoteBarWidth + FEm;
+    ipkCode: Result := FCodeInset;
     else
       Result := 0;
   end;
@@ -1682,12 +1695,32 @@ begin
   Result := LockedAt(CharCount - 1);
 end;
 
+{ a task's box is drawn by the page's own code, and grows with Zoom }
+function TInkRichEdit.TaskBoxOptions: THTMLOptions;
+begin
+  Result := DefaultHTMLOptions;
+  Result.Scale := FZoom;
+end;
+
+function TInkRichEdit.TaskBoxSize: TSize;
+begin
+  Result := HTMLTextExtentOpt(Canvas, Rect(0, 0, 100, 100), [], InkCheckboxMarkup(False), TaskBoxOptions);
+end;
+
+{ whether this is the box that starts a list item, which stands where the
+  bullet would }
+function TInkRichEdit.TaskInMarker(AIndex: integer): boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < CharCount) and (FAttrs[AIndex].TaskState >= 0) and (FAttrs[AIndex].Kind in [ipkBullet, ipkNumber]) and
+    ((AIndex = 0) or (FChars[AIndex - 1] = #10));
+end;
+
 function TInkRichEdit.MeasureChar(AIndex: integer): integer;
 begin
   if FChars[AIndex] = #10 then
     Result := 0
   else if FAttrs[AIndex].TaskState >= 0 then
-    Result := HTMLTextExtentOpt(Canvas, Rect(0, 0, 100, 100), [], InkCheckboxMarkup(FAttrs[AIndex].TaskState = 1), DefaultHTMLOptions).cx
+    Result := TaskBoxSize.cx
   else if FAttrs[AIndex].ImageSource <> '' then
     Result := ImageWidth(AIndex)
   else if FChars[AIndex] = #9 then
@@ -1722,7 +1755,7 @@ procedure TInkRichEdit.Relayout;
 var
   N, i, k, X, W, Avail, AvailP, Y, LineStart, LastSpace, BreakAt: integer;
   LineCount: integer;
-  LastAttr: TInkAttr;
+  LastAttr, CharAttr: TInkAttr;
   tm: TLCLTextMetric;
   { the word so far in the current run, and its measured width }
   WordText: string;
@@ -1735,6 +1768,7 @@ var
   { space owed above the next paragraph's first line, the font's em, and
     the room either side of an inline code span }
   Gap, Em, CodePad: integer;
+  TaskBoxW: integer;
 
   { A block's margin in hundredths of the body's em, from the default
     stylesheet: 1em, and a heading's own margin times its size. }
@@ -2030,9 +2064,10 @@ begin
   Gap := 0;
   WordText := '';
   WordW := 0;
-  UseControlFont;
-  Em := FontEm;
+  MeasureIndents;
+  Em := FEm;
   CodePad := Em * 2 div 5;
+  TaskBoxW := -1;
   CurKind := ParaKindAt(0);
   CurInd := ParaIndent(CurKind, ParaLevelAt(0));
   AvailP := Max(16, Avail - CurInd);
@@ -2063,9 +2098,10 @@ begin
       Continue;
     end;
 
-    if (not HasLast) or (not SameInkAttr(LastAttr, EffAttr(i))) then
+    CharAttr := EffAttr(i);
+    if (not HasLast) or (not SameInkAttr(LastAttr, CharAttr)) then
     begin
-      LastAttr := EffAttr(i);
+      LastAttr := CharAttr;
       ApplyAttrToCanvas(LastAttr);
       HasLast := True;
       WordText := '';
@@ -2075,7 +2111,20 @@ begin
       widths are fractional, and rounding letter by letter drifts. }
     if (FChars[i] = ' ') or (FChars[i] = #9) or (FAttrs[i].TaskState >= 0) or (FAttrs[i].ImageSource <> '') then
     begin
-      W := MeasureChar(i);
+      if FAttrs[i].TaskState < 0 then W := MeasureChar(i)
+      else
+      begin
+        if TaskBoxW < 0 then TaskBoxW := TaskBoxSize.cx;
+        W := TaskBoxW;
+      end;
+      { a task's box goes in the margin, where a bullet would be, and the
+        space after it fills what is left: the words start with the others' }
+      if TaskInMarker(i) then
+      begin
+        X := -Max(W + 2, Em * 7 div 5);
+        if (i + 1 >= N) or (FChars[i + 1] <> ' ') then W := -X;
+      end
+      else if (X < 0) and TaskInMarker(i - 1) then W := -X;
       WordText := '';
       WordW := 0;
     end
@@ -2115,7 +2164,7 @@ begin
     Inc(X, W);
     // CJK writes without spaces, so every ideograph is somewhere a line may
     // break; otherwise a CJK paragraph would only ever break mid-character
-    if (FChars[i] = ' ') or (FChars[i] = #9) or HTMLIsCJK(FChars[i]) then LastSpace := i;
+    if ((FChars[i] = ' ') or (FChars[i] = #9) or HTMLIsCJK(FChars[i])) and not TaskInMarker(i - 1) then LastSpace := i;
     Inc(i);
   end;
 
@@ -2165,7 +2214,7 @@ begin
   L := CaretLine(ACaret);
 
   Result.Y := FLines[L].Top;
-  if ACaret <= FLines[L].First then
+  if (ACaret <= FLines[L].First) and not TaskInMarker(ACaret) then
     Result.X := FLines[L].Left
   else if ACaret >= FLines[L].First + FLines[L].Count then
     Result.X := FLines[L].Left + FLines[L].Width
@@ -2405,10 +2454,12 @@ var
   L: TInkVisLine;
   tm: TLCLTextMetric;
   RunAsc, RunH, Rise, X: integer;
+  RunAttr: TInkAttr;
   GridC: TColor;
   BX, LT, LB: integer;
   IsTbl: boolean;
-  CodePad: integer;
+  CodePad, Em: integer;
+  TaskBox: TSize;
   CodeColors: TInkCodeColors;
   PaintClip, FindClip: TRect;
 
@@ -2429,6 +2480,29 @@ var
       ANum div ADen);
   end;
 
+  { a disc, then a circle, then squares, shaped and placed as the page's }
+  procedure DrawBullet(ARight, ABase, AEm, ALevel: integer);
+  var
+    D: integer;
+    R: TRect;
+  begin
+    D := Max(3, Round(AEm * 0.3) + 1);
+    R.Left := ARight - Round(AEm * 0.95) - D div 2;
+    R.Top := ABase - Round(AEm * 0.33) - D div 2;
+    R.Right := R.Left + D;
+    R.Bottom := R.Top + D;
+    Canvas.Pen.Color := Font.Color;
+    Canvas.Pen.Style := psSolid;
+    Canvas.Brush.Color := Font.Color;
+    if ALevel = 1 then Canvas.Brush.Style := bsClear
+    else
+      Canvas.Brush.Style := bsSolid;
+    if ALevel > 1 then Canvas.FillRect(R)
+    else
+      Canvas.Ellipse(R);
+    Canvas.Brush.Style := bsClear;
+  end;
+
   function IsSel(AIdx: integer): boolean;
   begin
     Result := (AIdx >= SelA) and (AIdx < SelB);
@@ -2439,7 +2513,10 @@ begin
   if IsRectEmpty(PaintClip) then PaintClip := ClientRect;
   if not IntersectRect(PaintClip, PaintClip, ClientRect) then Exit;
   FMetricCount := 0;
-  CodePad := FontEm * 2 div 5;
+  MeasureIndents;
+  Em := FEm;
+  CodePad := Em * 2 div 5;
+  TaskBox := Types.Size(0, 0);
   { the code colors that read on this background, light or dark }
   CodeColors := InkCodeColors(ColorToRGB(Color));
   Canvas.Brush.Color := Color;
@@ -2510,20 +2587,23 @@ begin
       ipkBullet, ipkNumber:
         if (L.First = 0) or ((L.First > 0) and (L.First <= CharCount) and (FChars[L.First - 1] = #10)) then
         begin
-          UseControlFont;
-          Canvas.Font.Color := Font.Color;
-          Canvas.Brush.Style := bsClear;
-          if ReadFontMetrics(tm) then
-            RunAsc := tm.Ascender
-          else
-            RunAsc := Canvas.TextHeight('Ag') * 4 div 5;
-          if FAttrs[L.First].TaskState >= 0 then S := ''
+          { against the words, whatever the alignment }
+          X := cMargin - FScrollX + ParaIndent(ParaKindAt(L.First), ParaLevelAt(L.First));
+          if TaskInMarker(L.First) then
+          { its box is drawn with the text }
           else if ParaKindAt(L.First) = ipkBullet then
-            S := #$E2#$80#$A2' '
+            DrawBullet(X, BaseY, Em, ParaLevelAt(L.First))
           else
+          begin
+            UseControlFont;
+            Canvas.Brush.Style := bsClear;
+            if ReadFontMetrics(tm) then
+              RunAsc := tm.Ascender
+            else
+              RunAsc := Canvas.TextHeight('Ag') * 4 div 5;
             S := IntToStr(ParaNumber(L.First)) + '. ';
-          Canvas.TextOut(cMargin - FScrollX + Canvas.TextWidth('99. ') * ParaLevelAt(L.First),
-            BaseY - RunAsc, S);
+            Canvas.TextOut(X - Canvas.TextWidth(S), BaseY - RunAsc, S);
+          end;
         end;
     end;
 
@@ -2549,8 +2629,24 @@ begin
       if FAttrs[i].TaskState >= 0 then
       begin
         UseControlFont;
-        HTMLDrawOpt(Canvas, Rect(L.Left + FCharX[i], L.Top - FScrollY, L.Left + FCharX[i] + FCharW[i], L.Top - FScrollY + L.Height), [],
-          InkCheckboxMarkup(FAttrs[i].TaskState = 1), DefaultHTMLOptions);
+        if TaskBox.cy = 0 then TaskBox := TaskBoxSize;
+        { on the line of the words, hanging a little below it as the page's }
+        RunTop := BaseY - TaskBox.cy + TaskBox.cy * 2 div 13;
+        HTMLDrawOpt(Canvas, Rect(L.Left + FCharX[i], RunTop, L.Left + FCharX[i] + TaskBox.cx, RunTop + TaskBox.cy), [],
+          InkCheckboxMarkup(FAttrs[i].TaskState = 1), TaskBoxOptions);
+        Inc(i);
+        Continue;
+      end;
+
+      { the space after it is only room, not to be drawn with the words }
+      if (FChars[i] = ' ') and TaskInMarker(i - 1) then
+      begin
+        if IsSel(i) then
+        begin
+          Canvas.Brush.Color := clHighlight;
+          Canvas.Brush.Style := bsSolid;
+          Canvas.FillRect(L.Left + FCharX[i], L.Top - FScrollY, L.Left + FCharX[i] + FCharW[i], L.Top - FScrollY + L.Height);
+        end;
         Inc(i);
         Continue;
       end;
@@ -2589,12 +2685,13 @@ begin
 
       RunSel := IsSel(i);
       RunEnd := i;
+      RunAttr := EffAttr(i);
       while (RunEnd + 1 < LineEndIdx) and (FChars[RunEnd + 1] <> #10) and not (IsTbl and IsCellBreak(RunEnd + 1)) and
-        SameInkAttr(EffAttr(RunEnd + 1), EffAttr(i)) and (IsSel(RunEnd + 1) = RunSel) and (CodeKindAt(RunEnd + 1) = CodeKindAt(i)) do
+        SameInkAttr(EffAttr(RunEnd + 1), RunAttr) and (IsSel(RunEnd + 1) = RunSel) and (CodeKindAt(RunEnd + 1) = CodeKindAt(i)) do
         Inc(RunEnd);
 
-      ApplyAttrToCanvas(EffAttr(i));
-      if (CodeKindAt(i) in [ickComment..ickDeleted]) and (EffAttr(i).Color = clDefault) and (EffAttr(i).Link = '') then
+      ApplyAttrToCanvas(RunAttr);
+      if (CodeKindAt(i) in [ickComment..ickDeleted]) and (RunAttr.Color = clDefault) and (RunAttr.Link = '') then
         Canvas.Font.Color := InkCodeKindColor(CodeKindAt(i), CodeColors);
       if ReadFontMetrics(tm) then
       begin
@@ -2625,7 +2722,7 @@ begin
         Canvas.Font.Color := clHighlightText;
         Canvas.Brush.Style := bsClear;
       end
-      else if IsCodeSpan(i) and (EffAttr(i).BackColor = clNone) then
+      else if IsCodeSpan(i) and (RunAttr.BackColor = clNone) then
       begin
         { inline code on its chip, as on TInkPage's Markdown page }
         { shaded toward the contrasting ink: toward white it vanished on a white page }
@@ -2635,9 +2732,9 @@ begin
         Canvas.RoundRect(X, RunTop, L.Left + FCharX[RunEnd] + FCharW[RunEnd], RunTop + RunH, 6, 6);
         Canvas.Brush.Style := bsClear;
       end
-      else if EffAttr(i).BackColor <> clNone then
+      else if RunAttr.BackColor <> clNone then
       begin
-        Canvas.Brush.Color := EffAttr(i).BackColor;
+        Canvas.Brush.Color := RunAttr.BackColor;
         Canvas.Brush.Style := bsSolid;
         Canvas.FillRect(X, RunTop, L.Left + FCharX[RunEnd] + FCharW[RunEnd],
           RunTop + RunH);
