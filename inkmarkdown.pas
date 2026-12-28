@@ -22,8 +22,7 @@
   is given.
 
   CommonMark conformance is incomplete: emphasis follows simpler rules than
-  the specification's delimiter algorithm, and a link reference definition
-  has to fit on one line. }
+  the specification's delimiter algorithm. }
 unit InkMarkdown;
 {$mode objfpc}{$H+}
 interface
@@ -698,6 +697,87 @@ var
       Result := Opener;
   end;
 
+  { the line after AAt, trimmed; a blank one ends whatever is being read }
+  function NextLine(var AAt: integer; out AText: string): boolean;
+  begin
+    Result := (AAt + 1 < Lines.Count) and not IsBlank(Lines[AAt + 1]);
+    if not Result then Exit;
+    Inc(AAt);
+    AText := Trim(Lines[AAt]);
+  end;
+
+  { a title that starts with AText and may run on over the lines below }
+  function ReadTitle(AText: string; var AAt: integer; out ATitle: string): boolean;
+  var
+    Ends: char;
+    K: integer;
+  begin
+    ATitle := '';
+    Result := False;
+    if not (CharAt(AText, 1) in ['"', '''', '(']) then Exit;
+    Ends := Closer(AText[1]);
+    Delete(AText, 1, 1);
+    repeat
+      K := Length(AText);
+      if (K > 0) and (AText[K] = Ends) and ((K = 1) or (AText[K - 1] <> '\')) then
+      begin
+        ATitle := ATitle + Copy(AText, 1, K - 1);
+        Exit(True);
+      end;
+      { closed with words after it: not a title }
+      for K := 1 to Length(AText) do
+        if (AText[K] = Ends) and ((K = 1) or (AText[K - 1] <> '\')) then Exit;
+      ATitle := ATitle + AText + LF;
+    until not NextLine(AAt, AText);
+  end;
+
+  { One definition starting at line AAt, which becomes its last line.  The
+    label, the destination and the title may each be on a line of their
+    own. }
+  function ReadOne(var AAt: integer; out AName, ADest, ATitle: string): boolean;
+  var
+    S, Part: string;
+    K, TitleAt: integer;
+  begin
+    Result := False;
+    ADest := '';
+    ATitle := '';
+    S := Copy(Trim(Lines[AAt]), 2, MaxInt);
+    AName := '';
+    repeat
+      K := Pos(']', S);
+      if K > 0 then Break;
+      AName := AName + S + ' ';
+    until not NextLine(AAt, S);
+    if (K = 0) or (CharAt(S, K + 1) <> ':') then Exit;
+    AName := NormalLabel(AName + Copy(S, 1, K - 1));
+    if AName = '' then Exit;
+    S := Trim(Copy(S, K + 2, MaxInt));
+    if (S = '') and not NextLine(AAt, S) then Exit;
+    if S[1] = '<' then
+    begin
+      K := Pos('>', S);
+      if K = 0 then Exit;
+      ADest := Copy(S, 2, K - 2);
+      Inc(K);
+    end
+    else
+    begin
+      K := 1;
+      while (K <= Length(S)) and not IsSpace(S[K]) do Inc(K);
+      ADest := Copy(S, 1, K - 1);
+    end;
+    if ADest = '' then Exit;
+    S := Trim(Copy(S, K, MaxInt));
+    if S <> '' then Exit(ReadTitle(S, AAt, ATitle));
+    Result := True;
+    { a line below that is no title is the next paragraph }
+    TitleAt := AAt;
+    if NextLine(TitleAt, Part) and ReadTitle(Part, TitleAt, ATitle) then AAt := TitleAt
+    else
+      ATitle := '';
+  end;
+
 begin
   PrevBlank := True;
   I := 0;
@@ -755,44 +835,16 @@ begin
     end;
     if PrevBlank and (LeadSpaces(L) <= 3) and (CharAt(T, 1) = '[') then
     begin
-      P := Pos(']:', T);
-      if (P > 2) and (Pos(']', Copy(T, 2, P - 2)) = 0) then
+      N := I;
+      if ReadOne(N, Name, Dest, Title) then
       begin
-        Name := NormalLabel(Copy(T, 2, P - 2));
-        T := Trim(Copy(T, P + 2, MaxInt));
-        Dest := '';
-        Title := '';
-        if CharAt(T, 1) = '<' then
+        if FRefs.IndexOfName(Name) < 0 then FRefs.Add(Name + '=' + Dest + #1 + Title);
+        while I <= N do
         begin
-          Q := Pos('>', T);
-          if Q > 0 then
-          begin
-            Dest := Copy(T, 2, Q - 2);
-            T := Trim(Copy(T, Q + 1, MaxInt));
-          end
-          else
-            T := '';
-        end
-        else
-        begin
-          Q := 1;
-          while (Q <= Length(T)) and not IsSpace(T[Q]) do Inc(Q);
-          Dest := Copy(T, 1, Q - 1);
-          T := Trim(Copy(T, Q, MaxInt));
-        end;
-        if (Length(T) >= 2) and (T[1] in ['"', '''', '(']) and (T[Length(T)] = Closer(T[1])) then
-        begin
-          Title := Copy(T, 2, Length(T) - 2);
-          T := '';
-        end;
-        if (Name <> '') and (Dest <> '') and (T = '') then
-        begin
-          if FRefs.IndexOfName(Name) < 0 then
-            FRefs.Add(Name + '=' + Dest + #1 + Title);
           Lines[I] := '';
           Inc(I);
-          Continue;       // PrevBlank stays: definitions may follow each other
         end;
+        Continue;       // PrevBlank stays: definitions may follow each other
       end;
     end;
     PrevBlank := IsBlank(L);
