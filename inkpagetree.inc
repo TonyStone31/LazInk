@@ -508,7 +508,10 @@ var
     if E.Name = 'br' then
     begin
       Put('<br>');
+      { white space at the start of a line goes, as in a browser: the line
+        end most sources write after a <br> is not a space }
       PendingSpace := False;
+      AtStart := True;
       Exit;
     end;
     if E.Name = 'wbr' then
