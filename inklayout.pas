@@ -2616,9 +2616,27 @@ begin
 end;
 
 { the columns' narrowest and widest, from the cells over them }
-procedure ColumnWidths(F: TFlow; const G: TTableGrid; ACBW: integer; var AMin, AMax: array of integer; var APercent: array of double; var AFixed: array of boolean);
+{ How many pixels two neighboring columns share when borders collapse: the
+  narrowest side border there is, so a uniform grid shares its whole line
+  and a borderless table shares nothing.  Known once the cells have been
+  measured. }
+function SharedSide(B: TInkBox; const G: TTableGrid): integer;
 var
-  I, J, KMin, KMax, SumMin, SumMax, CS, Spec: integer;
+  I: integer;
+begin
+  Result := 0;
+  if (G.NCols < 2) or (B.Style.Keyword('border-collapse') <> 'collapse') then Exit;
+  Result := MaxInt;
+  for I := 0 to High(G.Cells) do
+    if not G.Cells[I].Box.Anon then
+      Result := Min(Result, Min(G.Cells[I].Box.Border.Left, G.Cells[I].Box.Border.Right));
+  if Result = MaxInt then Result := 0;
+end;
+
+procedure ColumnWidths(F: TFlow; const G: TTableGrid; ABox: TInkBox; out AShared: integer; var AMin, AMax: array of integer;
+  var APercent: array of double; var AFixed: array of boolean);
+var
+  I, J, N, KMin, KMax, SumMin, SumMax, CS, Spec: integer;
   Cell: TInkBox;
   P: string;
 begin
@@ -2629,8 +2647,15 @@ begin
     APercent[J] := 0;
     AFixed[J] := False;
   end;
+  AShared := 0;
   { single cells first, then the spanning ones share out what they need }
   for CS := 1 to 2 do
+  begin
+    if CS = 2 then
+    begin
+      for I := 0 to High(G.Cells) do F.ContentWidths(G.Cells[I].Box, KMin, KMax);
+      AShared := SharedSide(ABox, G);
+    end;
     for I := 0 to High(G.Cells) do
     begin
       Cell := G.Cells[I].Box;
@@ -2653,23 +2678,27 @@ begin
       end
       else
       begin
-        SumMin := 0;
-        SumMax := 0;
+        SumMin := -AShared * (Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - G.Cells[I].Col - 1);
+        SumMax := SumMin;
         for J := G.Cells[I].Col to Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - 1 do
         begin
           Inc(SumMin, AMin[J]);
           Inc(SumMax, AMax[J]);
         end;
-        if KMin > SumMin then
-          for J := G.Cells[I].Col to Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - 1 do
-            Inc(AMin[J], (KMin - SumMin) div Cell.ColSpan);
-        if KMax > SumMax then
-          for J := G.Cells[I].Col to Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - 1 do
-            Inc(AMax[J], (KMax - SumMax) div Cell.ColSpan);
+        { the pixels a division leaves go to the first columns, or the
+          words would come out a pixel short of room }
+        N := Max(1, Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - G.Cells[I].Col);
+        KMin := Max(0, KMin - SumMin);
+        KMax := Max(0, KMax - SumMax);
+        for J := 0 to N - 1 do
+        begin
+          Inc(AMin[G.Cells[I].Col + J], KMin div N + Ord(J < KMin mod N));
+          Inc(AMax[G.Cells[I].Col + J], KMax div N + Ord(J < KMax mod N));
+        end;
       end;
     end;
+  end;
   for J := 0 to G.NCols - 1 do AMax[J] := Max(AMax[J], AMin[J]);
-  if ACBW = 0 then;
 end;
 
 procedure TFlow.TableWidth(B: TInkBox; AAvail: integer; out AW: integer; ACBW: integer);
@@ -2679,7 +2708,7 @@ var
   MinC, MaxC: array of integer;
   Pct: array of double;
   Fixed: array of boolean;
-  J, SH, SV, SumMin, SumMax, Spec: integer;
+  J, SH, SV, SumMin, SumMax, Spec, OvX: integer;
 begin
   Rows := TFPList.Create;
   Groups := TFPList.Create;
@@ -2691,9 +2720,9 @@ begin
     SetLength(MaxC, G.NCols);
     SetLength(Pct, G.NCols);
     SetLength(Fixed, G.NCols);
-    ColumnWidths(Self, G, ACBW, MinC, MaxC, Pct, Fixed);
+    ColumnWidths(Self, G, B, OvX, MinC, MaxC, Pct, Fixed);
     Spacing(B, SH, SV);
-    SumMin := SH * (G.NCols + 1);
+    SumMin := SH * (G.NCols + 1) - OvX * Max(0, G.NCols - 1);
     SumMax := SumMin;
     for J := 0 to G.NCols - 1 do
     begin
@@ -2727,7 +2756,7 @@ var
   G: TTableGrid;
   MinC, MaxC, ColW, ColX, RowH, RowY: array of integer;
   Pct: array of double;
-  I, J, SH, SV, CW, SumMin, SumMax, Extra, W, X, Y, R, CellH, Need, Off, ContentH, Bottom, AutoMax, AutoN, Ov: integer;
+  I, J, SH, SV, CW, SumMin, SumMax, Extra, W, X, Y, R, CellH, Need, Off, ContentH, Bottom, AutoMax, AutoN, Ov, OvX: integer;
   Cell, Row, Cap: TInkBox;
   VA, Side: string;
   Total: double;
@@ -2745,7 +2774,7 @@ begin
     SetLength(Pct, G.NCols);
     SetLength(ColW, G.NCols);
     SetLength(Fixed, G.NCols);
-    ColumnWidths(Self, G, ACBW, MinC, MaxC, Pct, Fixed);
+    ColumnWidths(Self, G, B, OvX, MinC, MaxC, Pct, Fixed);
     Spacing(B, SH, SV);
     SumMin := 0;
     SumMax := 0;
@@ -2754,7 +2783,7 @@ begin
       Inc(SumMin, MinC[J]);
       Inc(SumMax, MaxC[J]);
     end;
-    W := CW - SH * (G.NCols + 1);
+    W := CW - SH * (G.NCols + 1) + OvX * Max(0, G.NCols - 1);
     if (B.Style.Keyword('table-layout') = 'fixed') and (Len(B.Style, 'width', ACBW, -1) >= 0) then
     begin
       { a fixed table: the first row's widths, and the rest shared evenly -
@@ -2847,7 +2876,12 @@ begin
     end;
     SetLength(ColX, G.NCols + 1);
     ColX[0] := B.ContentX + SH;
-    for J := 0 to G.NCols - 1 do ColX[J + 1] := ColX[J] + ColW[J] + SH;
+    for J := 0 to G.NCols - 1 do
+    begin
+      ColX[J + 1] := ColX[J] + ColW[J] + SH;
+      { where two columns meet, their borders are the same pixels }
+      if J < G.NCols - 1 then Dec(ColX[J + 1], OvX);
+    end;
     { captions above, by default }
     Y := B.ContentY;
     for I := 0 to Caps.Count - 1 do
@@ -2868,6 +2902,7 @@ begin
       Cell := G.Cells[I].Box;
       J := Min(G.NCols, G.Cells[I].Col + Cell.ColSpan);
       W := ColX[J] - ColX[G.Cells[I].Col] - SH;
+      if J < G.NCols then Inc(W, OvX);
       LayBox(Cell, ColX[G.Cells[I].Col], 0, W, -1, nil, W);
       if Cell.RowSpan = 1 then
       begin

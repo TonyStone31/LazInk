@@ -269,6 +269,10 @@ type
     property CachedLayout: TInkRenderLayout read FLayout;
   end;
 
+{ a rounded box in the canvas's brush, with a border AW wide in its pen's
+  color, drawn inside R }
+procedure InkRoundFrame(Canvas: TCanvas; const R: TRect; AW, ADiameter: integer);
+
 implementation
 
 uses InkStyle;
@@ -3232,8 +3236,38 @@ end;
 { One square box's border in the style CSS named - dashes, dots, a double
   stroke, or the two-tone bevels - drawn side by side, the way the page
   engine draws a block's.  Pills with a radius keep a plain stroke. }
+procedure InkRoundFrame(Canvas: TCanvas; const R: TRect; AW, ADiameter: integer);
+var
+  P: TRect;
+  {$IFDEF DARWIN}
+  Fill: TBrushStyle;
+  {$ENDIF}
+begin
+  {$IFDEF DARWIN}
+  { Cocoa runs a pen down the middle of a pixel, which smears an even width
+    over one pixel more: two odd strokes, a pixel apart, are sharp }
+  if not Odd(AW) then
+  begin
+    InkRoundFrame(Canvas, R, AW - 1, ADiameter);
+    Fill := Canvas.Brush.Style;
+    Canvas.Brush.Style := bsClear;
+    P := R;
+    InflateRect(P, -1, -1);
+    InkRoundFrame(Canvas, P, AW - 1, ADiameter);
+    Canvas.Brush.Style := Fill;
+    Exit;
+  end;
+  {$ENDIF}
+  P := R;
+  InflateRect(P, -(AW div 2), -(AW div 2));
+  Canvas.Pen.Width := AW;
+  Canvas.RoundRect(P.Left, P.Top, P.Right, P.Bottom, ADiameter, ADiameter);
+  Canvas.Pen.Width := 1;
+end;
+
 procedure PillSides(Canvas: TCanvas; const R: TRect; const AStyle: string; AW: integer; AColor: TColor);
 var
+  Gap: integer;
   K, Step: integer;
   TopLeft, BottomRight: TColor;
 
@@ -3283,14 +3317,10 @@ begin
   end;
   if (AStyle = 'double') and (AW >= 3) then
   begin
-    Canvas.Brush.Style := bsClear;
-    Canvas.Pen.Style := psSolid;
-    Canvas.Pen.Color := AColor;
-    Canvas.Pen.Width := Max(1, AW div 3);
-    Canvas.Rectangle(R.Left, R.Top, R.Right, R.Bottom);
-    Canvas.Rectangle(R.Left + AW - AW div 3, R.Top + AW - AW div 3,
-      R.Right - AW + AW div 3, R.Bottom - AW + AW div 3);
-    Canvas.Pen.Width := 1;
+    { two thin frames, a gap between them }
+    PillSides(Canvas, R, '', AW div 3, AColor);
+    Gap := AW - AW div 3;
+    PillSides(Canvas, Rect(R.Left + Gap, R.Top + Gap, R.Right - Gap, R.Bottom - Gap), '', AW div 3, AColor);
     Exit;
   end;
   TopLeft := AColor;
@@ -3545,16 +3575,12 @@ begin
               end
               else
                 Canvas.Brush.Style := bsClear;
-              if (R.Style.PillBorder <> clNone) and (R.Style.PillLine <> '') and (R.Style.PillRadius = 0) then
+              if (R.Style.PillBorder <> clNone) and (R.Style.PillRadius = 0) then
               begin
-              { the border styles a browser draws on a square box: dashes,
-                dots, a double stroke, and the two-tone bevels.  The fill
+              { the border styles a browser draws on a square box: solid,
+                dashes, dots, a double stroke, and the two-tone bevels.  The fill
                 goes down first, the sides on top of its edges. }
-                if BG <> clNone then
-                begin
-                  Canvas.Pen.Color := BG;
-                  Canvas.Rectangle(DrawRect);
-                end;
+                if BG <> clNone then Canvas.FillRect(DrawRect);
                 PillSides(Canvas, DrawRect, R.Style.PillLine, PillBW, R.Style.PillBorder);
               end
               else
@@ -3563,14 +3589,11 @@ begin
                 else if BG <> clNone then Canvas.Pen.Color := BG
                 else
                   Canvas.Pen.Style := psClear;
-                Canvas.Pen.Width := PillBW;
+                if R.Style.PillBorder = clNone then PillBW := 1;
                 if R.Style.PillRadius > 0 then
-                  Canvas.RoundRect(DrawRect.Left, DrawRect.Top, DrawRect.Right, DrawRect.Bottom,
-                    Min(R.Style.PillRadius * 2, Min(DrawRect.Right - DrawRect.Left, DrawRect.Bottom - DrawRect.Top)),
-                    Min(R.Style.PillRadius * 2, Min(DrawRect.Right - DrawRect.Left, DrawRect.Bottom - DrawRect.Top)))
+                  InkRoundFrame(Canvas, DrawRect, PillBW, Min(R.Style.PillRadius * 2, Min(DrawRect.Right - DrawRect.Left, DrawRect.Bottom - DrawRect.Top)))
                 else
                   Canvas.Rectangle(DrawRect);
-                Canvas.Pen.Width := 1;
               end;
               Canvas.Pen.Style := psSolid;
               Continue;

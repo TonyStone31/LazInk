@@ -1522,7 +1522,7 @@ end;
 procedure TInkCustomPage.TreePaintBox(ACanvas: TCanvas; ABox: TInkBox);
 var
   S: TInkStyle;
-  R, P: TRect;
+  R: TRect;
   Bg: TInkRGBA;
   Behind, Col: TColor;
   Radius: integer;
@@ -1653,11 +1653,7 @@ begin
         { a round box with one border all round }
         ACanvas.Brush.Style := bsClear;
         ACanvas.Pen.Color := SideColor('top');
-        ACanvas.Pen.Width := Top;
-        P := R;
-        InflateRect(P, -(Top div 2), -(Top div 2));
-        ACanvas.RoundRect(P.Left, P.Top, P.Right, P.Bottom, Radius * 2, Radius * 2);
-        ACanvas.Pen.Width := 1;
+        InkRoundFrame(ACanvas, R, Top, Radius * 2);
       end
       else
       begin
