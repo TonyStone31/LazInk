@@ -238,6 +238,8 @@ type
       src as written: write them to Destination and set Handled.  A picture
       fetched later is shown by calling ResourceChanged with the URL. }
     property OnResource;
+    property ResourceRoot;
+    property LinkSchemes;
     { how a link is drawn }
     property LinkStyle: TInkLinkStyle read FLinkStyle write SetLinkStyle;
     { how a link is drawn while the pointer is over it }
@@ -987,7 +989,7 @@ begin
   if Assigned(FOnLinkClick) then
     FOnLinkClick(Self, Block(Link.Block).Entry, Link.Href)
   else if FAutoOpenLink then
-    OpenURL(Link.Href);
+    OpenURL(Link.URL);
 end;
 
 procedure TInkMemo.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: integer);

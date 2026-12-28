@@ -326,6 +326,7 @@ type
     FContentHeight, FColumnLeft: integer;
     FOnLinkClick: TInkPageLinkEvent;
     FOnResource: TInkPageResourceEvent;
+    FResourceRoot, FLinkSchemes: string;
     FOnHighlightCode: TInkHighlightEvent;
     FHighlightCode: boolean;
     FCodeHeader: boolean;
@@ -424,6 +425,7 @@ type
     procedure ScrollChanged(Sender: TObject);
     procedure SetTextFormat(AValue: TInkTextFormat);
     procedure SetSource(const AValue: string);
+    function FileAllowed(var AFileName: string): boolean;
     function ReadResource(const URL: string; Destination: TStream): boolean;
     function ReadText(const URL: string): string;
     procedure Navigate(const URL: string; ARemember: boolean);
@@ -675,6 +677,8 @@ type
     property SelectionStart: TInkPagePosition read GetSelectionStart;
     property SelectionEnd: TInkPagePosition read GetSelectionEnd;
     function ResolveURL(const Reference: string): string;
+    { whether LinkSchemes and ResourceRoot let a click follow this address }
+    function LinkAllowed(const URL: string): boolean;
     property Location: string read FLocation;
     { the page's <title>, or its first heading when it has none }
     property DocumentTitle: string read FTitle;
@@ -732,6 +736,16 @@ type
       URL is read: write the bytes to Destination and set Handled to supply
       them from somewhere else, such as a resource or a database. }
     property OnResource: TInkPageResourceEvent read FOnResource write FOnResource;
+    { The one folder, with the folders in it, that a page may read files
+      from: its pictures, style sheets and linked pages.  Files anywhere else
+      are not read, and a link to one does nothing.  Empty, as it starts,
+      reads any file.  Set it before loading a page. }
+    property ResourceRoot: string read FResourceRoot write FResourceRoot;
+    { The kinds of link a click may follow, such as "http, https, mailto".
+      Add file for links to other files.  Any other link does nothing and
+      fires no OnLinkClick; links within the page always work.  Empty, as it
+      starts, follows every link. }
+    property LinkSchemes: string read FLinkSchemes write FLinkSchemes;
     { Colors a code block's comments, strings, numbers and keywords, and a
       diff's added and removed lines.  The language comes from the fence
       (```pascal) or from class="language-x"; a block that names none is
@@ -825,6 +839,8 @@ type
     property OnElementHover;
     property ImageFit;
     property OnResource;
+    property ResourceRoot;
+    property LinkSchemes;
     property HighlightCode;
     property KeepHistory;
     property OnHighlightCode;
@@ -904,7 +920,7 @@ function InkResolveFace(const AStack: string): string;
 
 implementation
 
-uses Math, StrUtils, URIParser, LCLType, LCLIntf, LazUTF8, Forms, Clipbrd, InkGradient;
+uses Math, StrUtils, URIParser, LCLType, LCLIntf, LazUTF8, LazFileUtils, Forms, Clipbrd, InkGradient, InkRender;
 
 { every LazInk page on every form re-checks its color scheme - see the
   interface declaration }
@@ -1647,20 +1663,53 @@ begin
   if not ResolveRelativeURI(FLocation, Reference, Result) then Result := Reference;
 end;
 
+{ Whether ResourceRoot lets this file be read.  On Unix links in the path are
+  followed first, and the name comes back as the file they lead to. }
+function TInkCustomPage.FileAllowed(var AFileName: string): boolean;
+begin
+  if FResourceRoot = '' then Exit(True);
+  if (AFileName = '') or (Pos(#0, AFileName) > 0) then Exit(False);
+  AFileName := GetPhysicalFilename(ExpandFileName(AFileName), pfeOriginal);
+  Result := FileIsInPath(AFileName, GetPhysicalFilename(ExpandFileName(FResourceRoot), pfeOriginal));
+end;
+
+function TInkCustomPage.LinkAllowed(const URL: string): boolean;
+var
+  P: integer;
+  Address, Scheme, FileName: string;
+begin
+  Address := Trim(URL);
+  P := Pos('#', Address);
+  if P > 0 then
+  begin
+    SetLength(Address, P - 1);
+    if Address = FLocation then Exit(True);
+  end;
+  { no scheme, or a drive letter, is a file }
+  P := 1;
+  while (P <= Length(Address)) and (Address[P] in ['a'..'z', 'A'..'Z', '0'..'9', '+', '-', '.']) do Inc(P);
+  Scheme := 'file';
+  if (P > 2) and (P <= Length(Address)) and (Address[P] = ':') then Scheme := LowerCase(Copy(Address, 1, P - 1));
+  Result := (Trim(FLinkSchemes) = '') or IsWordPresent(Scheme, LowerCase(FLinkSchemes), [' ', ',', ';', ':']);
+  if not Result or (Scheme <> 'file') then Exit;
+  if not URIToFilename(Address, FileName) then FileName := Address;
+  Result := FileAllowed(FileName);
+end;
+
 function TInkCustomPage.ReadResource(const URL: string; Destination: TStream): boolean;
 var
   FileName: string;
   Stream: TFileStream;
 begin
   Result := False;
+  if URIToFilename(URL, FileName) and not FileAllowed(FileName) then Exit;
   if Assigned(FOnResource) then FOnResource(Self, URL, Destination, Result);
   if Result then
   begin
     Destination.Position := 0;
     Exit;
   end;
-  if not URIToFilename(URL, FileName) then Exit;
-  if not FileExists(FileName) then Exit;
+  if (FileName = '') or not FileExists(FileName) then Exit;
   Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
   try
     Destination.CopyFrom(Stream, 0);
@@ -3087,7 +3136,7 @@ begin
   end
   else if (Hit.LinkIndex >= 1) and (Hit.LinkIndex <= Length(Blk.LinkTargets)) then
     Info.Target := Blk.LinkTargets[Hit.LinkIndex - 1];
-  LinkClicked(Info);
+  if LinkAllowed(Info.URL) then LinkClicked(Info);
 end;
 
 procedure TInkCustomPage.HoverElementAt(X, Y: integer);

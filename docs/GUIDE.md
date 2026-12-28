@@ -438,6 +438,16 @@ Remote content can be supplied through `OnResource`; HTTP transport is not
 built in. See [Writing pages](HTML_SUPPORT.md) for every tag and CSS
 property the engine reads, and what is still approximate.
 
+Two properties keep a page to what you meant it to show. `ResourceRoot` names
+the one folder it may read files from, and `LinkSchemes` lists the kinds of
+link a click may follow. Both start empty, which allows everything. `TInkMemo`
+has them too.
+
+```pascal
+Page.ResourceRoot := HelpFolder;
+Page.LinkSchemes := 'http, https, mailto, file';   // file: links to other pages
+```
+
 ## Tables and Markdown
 
 `TInkLabel`, `TInkMemo`, `TInkListBox`, and `TInkPage` expose `TextFormat`:
