@@ -848,11 +848,14 @@ begin
   FMetricHeights := TStringList.Create;
   FWidthKeys := TStringList.Create;
   FWidthValues := TStringList.Create;
-  FMetricKeys.Sorted := True;
+  { the keys are compared byte by byte, the locale's order is slow }
+  FMetricKeys.UseLocale := False;
   FMetricKeys.CaseSensitive := True;
+  FMetricKeys.Sorted := True;
   FMetricHeights.CaseSensitive := True;
-  FWidthKeys.Sorted := True;
+  FWidthKeys.UseLocale := False;
   FWidthKeys.CaseSensitive := True;
+  FWidthKeys.Sorted := True;
   FWidthValues.CaseSensitive := True;
 end;
 

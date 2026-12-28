@@ -114,6 +114,8 @@ type
     { every block's band decided again, and the memo repainted }
     { gives the bands from entry AFrom on their colors again (see BandOf) }
     procedure Reband(AFrom: integer = 0);
+    { whether an entry's band depends on its place or the pointer }
+    function Banded: boolean;
     procedure SubPropChanged(Sender: TObject);
     function MakeLine(AIndex: integer): TInkPageBlock;
     function AtEnd: boolean;
@@ -533,7 +535,7 @@ begin
   { the entries after it moved down one: the pointer stays on the same
     one, and every other band keeps its stripe }
   if FHoverEntry >= AIndex then Inc(FHoverEntry);
-  if AIndex < FLines.Count - 1 then Reband(AIndex);
+  if (AIndex < FLines.Count - 1) and Banded then Reband(AIndex);
   RestoreView;
 end;
 
@@ -555,7 +557,7 @@ begin
   else
   begin
     Old := PageItem(AIndex);
-    DeleteItem(AIndex);
+    DeleteItem(AIndex, True);
     MakeEntry(AIndex);
     if FAnchor = Old then FAnchor := PageItem(AIndex);
   end;
@@ -628,7 +630,7 @@ begin
   { the entries after it moved up one, see InsertEntry }
   if FHoverEntry = AIndex then FHoverEntry := -1
   else if FHoverEntry > AIndex then Dec(FHoverEntry);
-  if AIndex < FLines.Count then Reband(AIndex);
+  if (AIndex < FLines.Count) and Banded then Reband(AIndex);
   RestoreView;
 end;
 
@@ -821,6 +823,11 @@ begin
   if (FAlternateColor <> clNone) and (AIndex >= 0) and Odd(AIndex) then Result := FAlternateColor;
 end;
 
+function TInkMemo.Banded: boolean;
+begin
+  Result := (FAlternateColor <> clNone) or (FHoverColor <> clNone);
+end;
+
 procedure TInkMemo.Reband(AFrom: integer);
 var
   I: integer;
@@ -831,6 +838,12 @@ begin
   begin
     B := Block(I);
     if B.Entry < AFrom then Continue;
+    { a background of its own stays: a code block's shade }
+    if B.OwnBack <> clNone then
+    begin
+      B.BackColor := B.OwnBack;
+      Continue;
+    end;
     C := clNone;
     if (B.Entry >= 0) and (B.Entry <= High(FEntries)) then C := FEntries[B.Entry].Color;
     B.BackColor := BandOf(B.Entry, C);

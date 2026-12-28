@@ -914,6 +914,7 @@ begin
     B.Code := TrimRight(OwnerEl.TextContent);
     { the header is a shade of the block's own background }
     if (ABox.Style.Color('background-color') shr 24) > 0 then B.BackColor := BackCol;
+    B.OwnBack := B.BackColor;
     LangCls := InkCodeLanguage(OwnerEl.GetAttribute('class'));
     Kid := OwnerEl.FirstElementChild;
     if (Kid <> nil) and (Kid.Name = 'code') and (LangCls = '') then
@@ -1267,20 +1268,28 @@ procedure TInkCustomPage.LaySection(S: TInkTreeSection; ALeft, AWidth: integer; 
     for I := 0 to Box.Count - 1 do Place(Box[I]);
   end;
 
-  { a section only moved, by DY: its blocks and the words measured in them
+  { a section only moved, by DY: its boxes, its blocks and the words measured in them
     move along, instead of being placed and measured again - a message put
     in at the top of a long chat moves every one under it }
   procedure Moved(Box: TInkBox; DY: integer);
+
+    procedure Down(var R: TRect); inline;
+    begin
+      Inc(R.Top, DY);
+      Inc(R.Bottom, DY);
+    end;
+
   var
     I: integer;
     B: TInkPageBlock;
   begin
+    Box.ShiftSelf(0, DY);
     B := TInkPageBlock(Box.Data);
     if B <> nil then
     begin
-      Types.OffsetRect(B.Bounds, 0, DY);
-      Types.OffsetRect(B.TextBounds, 0, DY);
-      if Box.Kind <> ibkText then Types.OffsetRect(B.ImageRect, 0, DY);
+      Down(B.Bounds);
+      Down(B.TextBounds);
+      if Box.Kind <> ibkText then Down(B.ImageRect);
       if B.RunsReady then
         for I := 0 to B.RunCount - 1 do Inc(B.Runs[I].Top, DY);
     end;
@@ -1294,11 +1303,7 @@ begin
   S.PaintKept := S.PaintKept and AMayMove and S.Laid;
   if AMayMove and S.Laid then
   begin
-    if (S.Layout <> nil) and (S.Layout.Root <> nil) and (Y <> S.Top) then
-    begin
-      S.Layout.Root.Shift(0, Y - S.Top);
-      Moved(S.Layout.Root, Y - S.Top);
-    end;
+    if (S.Layout <> nil) and (S.Layout.Root <> nil) and (Y <> S.Top) then Moved(S.Layout.Root, Y - S.Top);
     S.Top := Y;
   end
   else
@@ -1466,7 +1471,7 @@ var
   I, K, N0: integer;
   It: TObject;
   S: TInkTreeSection;
-  Old: array of TInkTreePaint;
+  P: ^TInkTreePaint;
 begin
   { emptied when blocks were taken away: gathered whole }
   if (AFrom > 0) and (AFrom < Length(FTreePaintAt)) and (FTreePaintCount > 0) then N := FTreePaintAt[AFrom]
@@ -1477,7 +1482,8 @@ begin
   end;
   { the entries from there on, for the documents that were only moved }
   N0 := N;
-  Old := Copy(FTreePaint, N0, FTreePaintCount - N0);
+  if Length(FTreePaintOld) < FTreePaintCount - N0 then SetLength(FTreePaintOld, Length(FTreePaint));
+  if FTreePaintCount > N0 then Move(FTreePaint[N0], FTreePaintOld[0], (FTreePaintCount - N0) * SizeOf(TInkTreePaint));
   SetLength(FTreePaintAt, FItems.Count + 1);
   for I := AFrom to FItems.Count - 1 do
   begin
@@ -1491,9 +1497,10 @@ begin
         for K := S.PaintFrom - N0 to S.PaintFrom - N0 + S.PaintCount - 1 do
         begin
           if N = Length(FTreePaint) then SetLength(FTreePaint, N * 2 + 64);
-          FTreePaint[N] := Old[K];
-          if FTreePaint[N].Block >= 0 then Inc(FTreePaint[N].Block, S.BlockFrom - S.PaintBlock);
-          if FTreePaint[N].Clipped then OffsetRect(FTreePaint[N].Clip, 0, S.Top - S.PaintTop);
+          P := @FTreePaint[N];
+          P^ := FTreePaintOld[K];
+          if P^.Block >= 0 then Inc(P^.Block, S.BlockFrom - S.PaintBlock);
+          if P^.Clipped then OffsetRect(P^.Clip, 0, S.Top - S.PaintTop);
           Inc(N);
         end
       else if (S.Layout <> nil) and (S.Layout.Root <> nil) then

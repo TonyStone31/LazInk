@@ -347,6 +347,8 @@ var
 begin
   PropIndex := TStringList.Create;
   PropIndex.CaseSensitive := True;
+  { compared byte by byte: the locale's order is slow, on macOS most of all }
+  PropIndex.UseLocale := False;
   for I := 0 to High(PropDefs) do PropIndex.AddObject(PropDefs[I].N, TObject(PtrInt(I)));
   PropIndex.Sorted := True;
   PDisplay := InkPropertyIndex('display');

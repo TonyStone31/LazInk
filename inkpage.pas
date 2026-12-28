@@ -144,6 +144,9 @@ type
     Bold: boolean;
     FaceName: string;
     TextColor, BackColor: TColor;
+    { the background its own style gives it, clNone for none: a band over
+      the entry leaves it alone }
+    OwnBack: TColor;
     { where each run of its text was drawn, and its words as they are
       copied - filled in when first needed, after each layout }
     Runs: array of TInkPageRun;
@@ -225,6 +228,8 @@ type
     { the paint order: its first FTreePaintCount entries, and where each
       item's part starts, the end last }
     FTreePaint: array of TInkTreePaint;
+    { its entries before a change, kept as room for the next one }
+    FTreePaintOld: array of TInkTreePaint;
     FTreePaintCount: integer;
     FTreePaintAt: array of integer;
     { the clip a block being painted is inside, in window pixels }
@@ -490,7 +495,9 @@ type
       taken out and freed; what follows is moved, not laid out again }
     procedure InsertLine(AItem: integer; B: TInkPageBlock);
     function InsertSection(AItem: integer; ADoc: TInkDocument; AOwns: boolean): TInkTreeSection;
-    procedure DeleteItem(AItem: integer);
+    { AReplaced: another item goes in at the same place at once, and numbers
+      the ones after it then }
+    procedure DeleteItem(AItem: integer; AReplaced: boolean = False);
     { the pictures decoded so far forgotten }
     procedure ClearPictures;
     { items from Index on are laid out again when next needed; 0 for all }
@@ -1124,6 +1131,7 @@ begin
   { a fresh block carries no color anywhere: zeroed fields would read as
     clBlack, and a descendant's StyleBlock may not touch every one of them }
   BackColor := clNone;
+  OwnBack := clNone;
 end;
 
 destructor TInkPageBlock.Destroy;
@@ -1341,7 +1349,7 @@ begin
   InvalidateItem(AItem);
 end;
 
-procedure TInkCustomPage.DeleteItem(AItem: integer);
+procedure TInkCustomPage.DeleteItem(AItem: integer; AReplaced: boolean);
 var
   It: TObject;
   K, N: integer;
@@ -1365,7 +1373,15 @@ begin
   It.Free;
   FItems.Delete(AItem);
   ShiftSelection(K, -N);
-  Renumber(AItem);
+  if not AReplaced then Renumber(AItem)
+  else if AItem < FItems.Count then
+  begin
+    { the next one is asked where the new item's blocks go }
+    It := TObject(FItems[AItem]);
+    if It is TInkTreeSection then TInkTreeSection(It).BlockFrom := K
+    else
+      TInkPageBlock(It).Index := K;
+  end;
   FTimer.Enabled := FAnimated.Count > 0;
   InvalidateItem(AItem);
 end;

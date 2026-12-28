@@ -99,6 +99,8 @@ type
     function BorderRect: TRect;
     { moves the box and everything in it }
     procedure Shift(DX, DY: integer);
+    { the box alone, for a caller that walks what is in it anyway }
+    procedure ShiftSelf(DX, DY: integer);
   end;
 
   { What the host knows that the layout does not: how tall a run of text is
@@ -218,18 +220,23 @@ begin
   Result := Rect(X, Y, X + W, Y + H);
 end;
 
-procedure TInkBox.Shift(DX, DY: integer);
-var
-  I: integer;
+procedure TInkBox.ShiftSelf(DX, DY: integer);
 begin
-  if (DX = 0) and (DY = 0) then Exit;
   Inc(X, DX);
   Inc(Y, DY);
   Inc(StaticX, DX);
   Inc(StaticY, DY);
   Inc(TextX, DX);
   Inc(TextY, DY);
-  for I := 0 to FKids.Count - 1 do TInkBox(FKids[I]).Shift(DX, DY);
+end;
+
+procedure TInkBox.Shift(DX, DY: integer);
+var
+  I: integer;
+begin
+  if (DX = 0) and (DY = 0) then Exit;
+  ShiftSelf(DX, DY);
+  for I := 0 to FKids.Count - 1 do TInkBox(FKids.List^[I]).Shift(DX, DY);
 end;
 
 { ------------------------------------------------------------- markers }
