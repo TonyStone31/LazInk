@@ -2598,8 +2598,8 @@ end;
 procedure TParser.EndTemplate;
 begin
   if not TemplateOpen then Exit;
-  while (Current <> nil) and (Current.Namespace = insHTML) and (ImpliedEnd(NodeTag(Current)) or (NodeTag(Current) in [tgCaption,
-      tgColgroup, tgTbody, tgTd, tgTfoot, tgTh, tgThead, tgTr])) do Pop;
+  while (Current <> nil) and (Current.Namespace = insHTML) and (ImpliedEnd(NodeTag(Current)) or (NodeTag(Current) in
+      [tgCaption, tgColgroup, tgTbody, tgTd, tgTfoot, tgTh, tgThead, tgTr])) do Pop;
   PopUntil(tgTemplate);
   ClearFormattingToMarker;
   if Length(TemplateModes) > 0 then SetLength(TemplateModes, Length(TemplateModes) - 1);
@@ -3113,8 +3113,8 @@ begin
           Mode := imInHead;
           Exit;
         end;
-        if (T.Kind = tkComment) or ((T.Kind = tkText) and AllSpace(T.Data)) or ((T.Kind = tkStart) and (T.Tag in
-          [tgBasefont, tgBgsound, tgLink, tgMeta, tgNoframes, tgStyle])) then
+        if (T.Kind = tkComment) or ((T.Kind = tkText) and AllSpace(T.Data)) or ((T.Kind = tkStart) and
+          (T.Tag in [tgBasefont, tgBgsound, tgLink, tgMeta, tgNoframes, tgStyle])) then
         begin
           InHead(T, Again);
           Exit;

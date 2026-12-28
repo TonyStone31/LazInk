@@ -27,7 +27,9 @@
 unit InkMarkdown;
 {$mode objfpc}{$H+}
 interface
+
 uses Classes, SysUtils, Math;
+
 type
   { itfPlain: the text exactly as written - no tags, entities or Markdown
     read - so a ticket, a log or a cut list like "width < 24\" & square"
@@ -48,6 +50,7 @@ type
       are converted apart }
     imoNoFootnotes);
   TInkMarkdownOptions = set of TInkMarkdownOption;
+
   TInkMarkdownBlock = record
     First, Count: integer;  // byte range in the original source, starting at 1
     HTML: string;
@@ -65,13 +68,14 @@ function MarkdownToInk(const S: string; Options: TInkMarkdownOptions = []): stri
 function HTMLToInk(const S: string; PreserveImages: boolean = False): string;
 { What a control draws for Source in the given format. }
 function InkToHTML(const S: string; AFormat: TInkTextFormat): string;
+
 var
   { the tags imoInlineHTML passes through - a program can add one it
     trusts without patching LazInk }
   InkMarkdownInlineTags: TStringList;
 
 { Whether a line opens an HTML block: a tag at its start, not an autolink. }
-function IsHTMLStart(const L: string): Boolean;
+function IsHTMLStart(const L: string): boolean;
 
 { A heading's text as GitHub makes an anchor of it:
   "Complete help pages" -> "complete-help-pages". }
@@ -82,7 +86,7 @@ function InkMonoFace: string;
   behind a white check when checked, white behind a gray border when not
   - #0075FF and #767676, sampled from the real thing.  It is a pill, so
   every control the engine draws gets the same box. }
-function InkCheckboxMarkup(AChecked: Boolean): string;
+function InkCheckboxMarkup(AChecked: boolean): string;
 
 implementation
 
@@ -93,10 +97,11 @@ const
   BOX_TICKED = #$E2#$98#$91;   // ☑
   QUOTE_BAR = #$E2#$94#$82;    // │
 
-function InkCheckboxMarkup(AChecked: Boolean): string;
+function InkCheckboxMarkup(AChecked: boolean): string;
 begin
   if AChecked then Result := '<checkbox checked="1">'
-  else Result := '<checkbox>';
+  else
+    Result := '<checkbox>';
 end;
 
 function InkMonoFace: string;
@@ -114,32 +119,34 @@ end;
 
 { --- characters ------------------------------------------------------- }
 
-function CharAt(const S: string; P: Integer): Char;
+function CharAt(const S: string; P: integer): char;
 begin
-  if (P < 1) or (P > Length(S)) then Result := ' ' else Result := S[P];
+  if (P < 1) or (P > Length(S)) then Result := ' '
+  else
+    Result := S[P];
 end;
 
-function IsSpace(C: Char): Boolean;
+function IsSpace(C: char): boolean;
 begin
   Result := C in [' ', #9, #10, #13];
 end;
 
 { letters and digits, and every byte of a non-ASCII character - enough to
   tell snake_case from _emphasis_ }
-function IsWordChar(C: Char): Boolean;
+function IsWordChar(C: char): boolean;
 begin
   Result := (C in ['a'..'z', 'A'..'Z', '0'..'9']) or (Ord(C) >= $80);
 end;
 
-function IsPunct(C: Char): Boolean;
+function IsPunct(C: char): boolean;
 begin
-  Result := C in ['!', '"', '#', '$', '%', '&', '''', '(', ')', '*', '+', ',',
-    '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\', ']', '^', '_',
-    '`', '{', '|', '}', '~'];
+  Result := C in ['!', '"', '#', '$', '%', '&', '''', '(', ')', '*', '+', ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[',
+    '\', ']', '^', '_', '`', '{', '|', '}', '~'];
 end;
 
 function Escape(const S: string): string;
-var I: Integer;
+var
+  I: integer;
 begin
   Result := '';
   for I := 1 to Length(S) do
@@ -148,15 +155,16 @@ begin
       '<': Result := Result + '&lt;';
       '>': Result := Result + '&gt;';
       '"': Result := Result + '&quot;';
-    else
-      Result := Result + S[I];
+      else
+        Result := Result + S[I];
     end;
 end;
 
 { Length of a well-formed entity reference starting at P - &amp; &#169;
   &#xA9; - or 0. }
-function EntityAt(const S: string; P: Integer): Integer;
-var Q, First: Integer;
+function EntityAt(const S: string; P: integer): integer;
+var
+  Q, First: integer;
 begin
   Result := 0;
   if CharAt(S, P) <> '&' then Exit;
@@ -166,7 +174,8 @@ begin
     Inc(Q);
     if CharAt(S, Q) in ['x', 'X'] then
     begin
-      Inc(Q); First := Q;
+      Inc(Q);
+      First := Q;
       while (Q <= Length(S)) and (S[Q] in ['0'..'9', 'a'..'f', 'A'..'F']) and (Q - First < 6) do Inc(Q);
     end
     else
@@ -186,15 +195,22 @@ end;
 
 { Text for HTML, leaving entity references the writer typed alone. }
 function EscapeText(const S: string): string;
-var I, N: Integer;
+var
+  I, N: integer;
 begin
-  Result := ''; I := 1;
+  Result := '';
+  I := 1;
   while I <= Length(S) do
   begin
     if S[I] = '&' then
     begin
       N := EntityAt(S, I);
-      if N > 0 then begin Result := Result + Copy(S, I, N); Inc(I, N); Continue end;
+      if N > 0 then
+      begin
+        Result := Result + Copy(S, I, N);
+        Inc(I, N);
+        Continue;
+      end;
     end;
     Result := Result + Escape(S[I]);
     Inc(I);
@@ -234,9 +250,11 @@ end;
 
 { Backslash escapes taken out, as in a code fence's language. }
 function Unbackslash(const S: string): string;
-var I: Integer;
+var
+  I: integer;
 begin
-  Result := ''; I := 1;
+  Result := '';
+  I := 1;
   while I <= Length(S) do
   begin
     if (S[I] = '\') and IsPunct(CharAt(S, I + 1)) then Inc(I);
@@ -245,7 +263,7 @@ begin
   end;
 end;
 
-function RunLength(const S: string; P: Integer; C: Char): Integer;
+function RunLength(const S: string; P: integer; C: char): integer;
 begin
   Result := 0;
   while (P + Result <= Length(S)) and (S[P + Result] = C) do Inc(Result);
@@ -253,8 +271,9 @@ end;
 
 { P is on a run of backticks: where the code span it opens ends, or just past
   the run when nothing closes it. }
-function SkipCodeSpan(const S: string; P: Integer): Integer;
-var N, Q, M: Integer;
+function SkipCodeSpan(const S: string; P: integer): integer;
+var
+  N, Q, M: integer;
 begin
   N := RunLength(S, P, '`');
   Q := P + N;
@@ -266,13 +285,16 @@ begin
       if M = N then Exit(Q + M);
       Inc(Q, M);
     end
-    else Inc(Q);
+    else
+      Inc(Q);
   end;
   Result := P + N;
 end;
 
 function MarkdownSlug(const Text: string): string;
-var I: Integer; C: Char;
+var
+  I: integer;
+  C: char;
 begin
   Result := '';
   for I := 1 to Length(Text) do
@@ -287,38 +309,45 @@ end;
 { --- lines ------------------------------------------------------------ }
 
 function ExpandTabs(const L: string): string;
-var I: Integer;
+var
+  I: integer;
 begin
   if Pos(#9, L) = 0 then Exit(L);
   Result := '';
   for I := 1 to Length(L) do
     if L[I] = #9 then
-      repeat Result := Result + ' ' until Length(Result) mod 4 = 0
+      repeat
+        Result := Result + ' '
+      until Length(Result) mod 4 = 0
     else
       Result := Result + L[I];
 end;
 
-function LeadSpaces(const L: string): Integer;
+function LeadSpaces(const L: string): integer;
 begin
   Result := 0;
   while (Result < Length(L)) and (L[Result + 1] = ' ') do Inc(Result);
 end;
 
-function IsBlank(const L: string): Boolean;
+function IsBlank(const L: string): boolean;
 begin
   Result := Trim(L) = '';
 end;
 
-function Unindent(const L: string; N: Integer): string;
-var K: Integer;
+function Unindent(const L: string; N: integer): string;
+var
+  K: integer;
 begin
   K := 0;
   while (K < N) and (K < Length(L)) and (L[K + 1] = ' ') do Inc(K);
   Result := Copy(L, K + 1, MaxInt);
 end;
 
-function IsRule(const L: string): Boolean;
-var T: string; I, N: Integer; C: Char;
+function IsRule(const L: string): boolean;
+var
+  T: string;
+  I, N: integer;
+  C: char;
 begin
   Result := False;
   if LeadSpaces(L) > 3 then Exit;
@@ -333,10 +362,14 @@ begin
   Result := N >= 3;
 end;
 
-function IsHeading(const L: string; out Level: Integer; out Text: string): Boolean;
-var T: string; K: Integer;
+function IsHeading(const L: string; out Level: integer; out Text: string): boolean;
+var
+  T: string;
+  K: integer;
 begin
-  Result := False; Level := 0; Text := '';
+  Result := False;
+  Level := 0;
+  Text := '';
   if LeadSpaces(L) > 3 then Exit;
   T := Trim(L);
   while (Level < Length(T)) and (T[Level + 1] = '#') do Inc(Level);
@@ -352,21 +385,29 @@ begin
 end;
 
 { 1 for a === underline, 2 for ---, 0 for neither }
-function UnderlineLevel(const L: string): Integer;
-var T: string; I: Integer;
+function UnderlineLevel(const L: string): integer;
+var
+  T: string;
+  I: integer;
 begin
   Result := 0;
   if LeadSpaces(L) > 3 then Exit;
   T := Trim(L);
   if T = '' then Exit;
   for I := 1 to Length(T) do if T[I] <> T[1] then Exit;
-  if T[1] = '=' then Result := 1 else if T[1] = '-' then Result := 2;
+  if T[1] = '=' then Result := 1
+  else if T[1] = '-' then Result := 2;
 end;
 
-function IsFence(const L: string; out C: Char; out N, Indent: Integer; out Info: string): Boolean;
-var T: string; K: Integer;
+function IsFence(const L: string; out C: char; out N, Indent: integer; out Info: string): boolean;
+var
+  T: string;
+  K: integer;
 begin
-  Result := False; C := #0; N := 0; Info := '';
+  Result := False;
+  C := #0;
+  N := 0;
+  Info := '';
   Indent := LeadSpaces(L);
   if Indent > 3 then Exit;
   T := Copy(L, Indent + 1, MaxInt);
@@ -383,8 +424,10 @@ begin
   Result := True;
 end;
 
-function IsFenceEnd(const L: string; C: Char; N: Integer): Boolean;
-var T: string; M: Integer;
+function IsFenceEnd(const L: string; C: char; N: integer): boolean;
+var
+  T: string;
+  M: integer;
 begin
   Result := False;
   if LeadSpaces(L) > 3 then Exit;
@@ -393,8 +436,9 @@ begin
   Result := (M >= N) and (M = Length(T));
 end;
 
-function IsQuote(const L: string; out Rest: string): Boolean;
-var K: Integer;
+function IsQuote(const L: string; out Rest: string): boolean;
+var
+  K: integer;
 begin
   K := LeadSpaces(L);
   Result := (K <= 3) and (CharAt(L, K + 1) = '>');
@@ -404,13 +448,15 @@ begin
   if CharAt(Rest, 1) = ' ' then Delete(Rest, 1, 1);
 end;
 
-function IsCommentStart(const L: string): Boolean;
+function IsCommentStart(const L: string): boolean;
 begin
   Result := (LeadSpaces(L) <= 3) and (Copy(TrimLeft(L), 1, 4) = '<!--');
 end;
 
-function IsHTMLStart(const L: string): Boolean;
-var T: string; P: integer;
+function IsHTMLStart(const L: string): boolean;
+var
+  T: string;
+  P: integer;
 begin
   T := TrimLeft(L);
   if (LeadSpaces(L) > 3) or (CharAt(T, 1) <> '<') then Exit(False);
@@ -421,20 +467,20 @@ begin
     if T[P] in [':', '@'] then Exit(False);
     Inc(P);
   end;
-  Result := ((CharAt(T, 2) in ['a'..'z', 'A'..'Z', '!', '?']) or
-     ((CharAt(T, 2) = '/') and (CharAt(T, 3) in ['a'..'z', 'A'..'Z'])));
+  Result := ((CharAt(T, 2) in ['a'..'z', 'A'..'Z', '!', '?']) or ((CharAt(T, 2) = '/') and (CharAt(T, 3) in ['a'..'z', 'A'..'Z'])));
 end;
 
 type
   TListMark = record
-    Ordered, Empty: Boolean;
-    Ch: Char;           // the bullet, or the . or ) after a number
-    Start: Integer;
-    Content: Integer;   // columns taken by the marker and its spaces
+    Ordered, Empty: boolean;
+    Ch: char;           // the bullet, or the . or ) after a number
+    Start: integer;
+    Content: integer;   // columns taken by the marker and its spaces
   end;
 
-function IsListItem(const L: string; out M: TListMark): Boolean;
-var Ind, P, W, N: Integer;
+function IsListItem(const L: string; out M: TListMark): boolean;
+var
+  Ind, P, W, N: integer;
 begin
   Result := False;
   FillChar(M, SizeOf(M), 0);
@@ -443,7 +489,8 @@ begin
   P := Ind + 1;
   if CharAt(L, P) in ['-', '*', '+'] then
   begin
-    M.Ch := L[P]; W := 1;
+    M.Ch := L[P];
+    W := 1;
   end
   else
   begin
@@ -465,12 +512,16 @@ begin
   end;
   M.Empty := Trim(Copy(L, P + W, MaxInt)) = '';
   if M.Empty or (N > 4) then M.Content := Ind + W + 1
-  else M.Content := Ind + W + N;
+  else
+    M.Content := Ind + W + N;
   Result := True;
 end;
 
 procedure SplitCells(const S: string; A: TStrings);
-var T, Cell: string; P: Integer; Divider: boolean;
+var
+  T, Cell: string;
+  P: integer;
+  Divider: boolean;
 begin
   A.Clear;
   T := Trim(S);
@@ -507,8 +558,11 @@ end;
 
 { The row under a table's header: cells of dashes, with a colon at either
   end for the alignment.  Aligns gets '', 'left', 'center' or 'right'. }
-function IsDelimiterRow(const S: string; Aligns: TStrings): Boolean;
-var I, J: Integer; T, A: string; L, R: Boolean;
+function IsDelimiterRow(const S: string; Aligns: TStrings): boolean;
+var
+  I, J: integer;
+  T, A: string;
+  L, R: boolean;
   Cells: TStringList;
 begin
   Result := False;
@@ -526,12 +580,17 @@ begin
       if R then Delete(T, Length(T), 1);
       if T = '' then Exit;
       for J := 1 to Length(T) do if T[J] <> '-' then Exit;
-      if L and R then A := 'center' else if R then A := 'right'
-      else if L then A := 'left' else A := '';
+      if L and R then A := 'center'
+      else if R then A := 'right'
+      else if L then A := 'left'
+      else
+        A := '';
       Aligns.Add(A);
     end;
     Result := Aligns.Count > 0;
-  finally Cells.Free end;
+  finally
+    Cells.Free
+  end;
 end;
 
 { --- the converter ---------------------------------------------------- }
@@ -547,21 +606,20 @@ type
     FNotes, FNoteOrder: TStringList;
     FBlockMap: TInkMarkdownBlocks;
     FOffsets: array of integer;
-    function TryFootnote(const S: string; P: Integer; var Output: string): Integer;
+    function TryFootnote(const S: string; P: integer; var Output: string): integer;
     function FootnoteSection: string;
-    function StartsBlock(const L: string): Boolean;
-    function IsTable(Lines: TStrings; I: Integer; Aligns: TStrings): Boolean;
+    function StartsBlock(const L: string): boolean;
+    function IsTable(Lines: TStrings; I: integer; Aligns: TStrings): boolean;
     procedure ReadDefinitions(Lines: TStrings);
-    function Lookup(const ALabel: string; out Dest, Title: string): Boolean;
-    function Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean = False;
-      TextFirst: Boolean = False): string;
-    function Inline(const S: string; Links: Boolean = True): string;
-    function TryAngle(const S: string; P: Integer; var Output: string): Integer;
-    function TryInlineTag(const S: string; P: Integer; var Output: string): Integer;
+    function Lookup(const ALabel: string; out Dest, Title: string): boolean;
+    function Blocks(Lines: TStrings; Tight: boolean; TopLevel: boolean = False; TextFirst: boolean = False): string;
+    function Inline(const S: string; Links: boolean = True): string;
+    function TryAngle(const S: string; P: integer; var Output: string): integer;
+    function TryInlineTag(const S: string; P: integer; var Output: string): integer;
     function ImageDescription(const S: string): string;
-    function TryLink(const S: string; P: Integer; Image: Boolean; var Output: string): Integer;
-    function TryEmphasis(const S: string; P: Integer; Links: Boolean; var Output: string): Integer;
-    function TryBareURL(const S: string; P: Integer; var Output: string): Integer;
+    function TryLink(const S: string; P: integer; Image: boolean; var Output: string): integer;
+    function TryEmphasis(const S: string; P: integer; Links: boolean; var Output: string): integer;
+    function TryBareURL(const S: string; P: integer; var Output: string): integer;
   public
     constructor Create(AOptions: TInkMarkdownOptions);
     destructor Destroy; override;
@@ -589,9 +647,12 @@ begin
 end;
 
 function NormalLabel(const S: string): string;
-var I: Integer; Space: Boolean;
+var
+  I: integer;
+  Space: boolean;
 begin
-  Result := ''; Space := False;
+  Result := '';
+  Space := False;
   for I := 1 to Length(S) do
     if IsSpace(S[I]) then Space := Result <> ''
     else
@@ -602,10 +663,13 @@ begin
     end;
 end;
 
-function TMarkdown.Lookup(const ALabel: string; out Dest, Title: string): Boolean;
-var V: string; K: Integer;
+function TMarkdown.Lookup(const ALabel: string; out Dest, Title: string): boolean;
+var
+  V: string;
+  K: integer;
 begin
-  Dest := ''; Title := '';
+  Dest := '';
+  Title := '';
   K := FRefs.IndexOfName(NormalLabel(ALabel));
   Result := (K >= 0) and (NormalLabel(ALabel) <> '');
   if not Result then Exit;
@@ -619,13 +683,19 @@ end;
   read first, because a link may come before its definition, and then
   blanked out. }
 procedure TMarkdown.ReadDefinitions(Lines: TStrings);
-var I, P, Q: Integer; L, T, Name, Dest, Title: string;
-  C: Char; N, Ind: Integer; Info: string;
-  PrevBlank: Boolean;
+var
+  I, P, Q: integer;
+  L, T, Name, Dest, Title: string;
+  C: char;
+  N, Ind: integer;
+  Info: string;
+  PrevBlank: boolean;
 
-  function Closer(Opener: Char): Char;
+  function Closer(Opener: char): char;
   begin
-    if Opener = '(' then Result := ')' else Result := Opener;
+    if Opener = '(' then Result := ')'
+    else
+      Result := Opener;
   end;
 
 begin
@@ -638,7 +708,9 @@ begin
     begin
       Inc(I);
       while (I < Lines.Count) and not IsFenceEnd(Lines[I], C, N) do Inc(I);
-      Inc(I); PrevBlank := False; Continue;
+      Inc(I);
+      PrevBlank := False;
+      Continue;
     end;
     T := Trim(L);
     { a footnote: "[^label]: note", and the lines that go on with it - the
@@ -688,12 +760,18 @@ begin
       begin
         Name := NormalLabel(Copy(T, 2, P - 2));
         T := Trim(Copy(T, P + 2, MaxInt));
-        Dest := ''; Title := '';
+        Dest := '';
+        Title := '';
         if CharAt(T, 1) = '<' then
         begin
           Q := Pos('>', T);
-          if Q > 0 then begin Dest := Copy(T, 2, Q - 2); T := Trim(Copy(T, Q + 1, MaxInt)) end
-          else T := '';
+          if Q > 0 then
+          begin
+            Dest := Copy(T, 2, Q - 2);
+            T := Trim(Copy(T, Q + 1, MaxInt));
+          end
+          else
+            T := '';
         end
         else
         begin
@@ -702,8 +780,7 @@ begin
           Dest := Copy(T, 1, Q - 1);
           T := Trim(Copy(T, Q, MaxInt));
         end;
-        if (Length(T) >= 2) and (T[1] in ['"', '''', '(']) and
-          (T[Length(T)] = Closer(T[1])) then
+        if (Length(T) >= 2) and (T[1] in ['"', '''', '(']) and (T[Length(T)] = Closer(T[1])) then
         begin
           Title := Copy(T, 2, Length(T) - 2);
           T := '';
@@ -723,17 +800,20 @@ begin
   end;
 end;
 
-function TMarkdown.StartsBlock(const L: string): Boolean;
-var C: Char; N, Ind, Lv: Integer; Info, T: string; M: TListMark;
+function TMarkdown.StartsBlock(const L: string): boolean;
+var
+  C: char;
+  N, Ind, Lv: integer;
+  Info, T: string;
+  M: TListMark;
 begin
-  Result := IsFence(L, C, N, Ind, Info) or IsHeading(L, Lv, T) or IsRule(L) or
-    IsQuote(L, T) or IsCommentStart(L) or
-    (IsListItem(L, M) and not M.Empty and (not M.Ordered or (M.Start = 1))) or
-    ((imoRawHTML in FOptions) and IsHTMLStart(L));
+  Result := IsFence(L, C, N, Ind, Info) or IsHeading(L, Lv, T) or IsRule(L) or IsQuote(L, T) or IsCommentStart(L) or
+    (IsListItem(L, M) and not M.Empty and (not M.Ordered or (M.Start = 1))) or ((imoRawHTML in FOptions) and IsHTMLStart(L));
 end;
 
-function TMarkdown.IsTable(Lines: TStrings; I: Integer; Aligns: TStrings): Boolean;
-var Head: TStringList;
+function TMarkdown.IsTable(Lines: TStrings; I: integer; Aligns: TStrings): boolean;
+var
+  Head: TStringList;
 begin
   Result := False;
   if (I + 1 >= Lines.Count) or (Pos('|', Lines[I]) = 0) then Exit;
@@ -743,13 +823,18 @@ begin
   try
     SplitCells(Lines[I], Head);
     Result := Head.Count = Aligns.Count;
-  finally Head.Free end;
+  finally
+    Head.Free
+  end;
 end;
 
 { A blank line between two of these lines' blocks - not one inside a code
   fence, and not one at either end. }
-function HasBlankBetween(Lines: TStrings): Boolean;
-var I, N, Ind: Integer; C: Char; Info: string;
+function HasBlankBetween(Lines: TStrings): boolean;
+var
+  I, N, Ind: integer;
+  C: char;
+  Info: string;
 begin
   Result := False;
   I := 0;
@@ -768,8 +853,11 @@ end;
 
 { Is a fenced block still open at the end of these lines?  A line after it is
   then code, not a lazy continuation of a paragraph. }
-function FenceOpen(Lines: TStrings): Boolean;
-var I, N, Ind: Integer; C: Char; Info: string;
+function FenceOpen(Lines: TStrings): boolean;
+var
+  I, N, Ind: integer;
+  C: char;
+  Info: string;
 begin
   Result := False;
   I := 0;
@@ -785,18 +873,18 @@ begin
   end;
 end;
 
-function TMarkdown.Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean;
-  TextFirst: Boolean): string;
+function TMarkdown.Blocks(Lines: TStrings; Tight: boolean; TopLevel: boolean; TextFirst: boolean): string;
 var
-  I, J, N, Ind, Level, FirstLine, ParaFirst: Integer;
+  I, J, N, Ind, Level, FirstLine, ParaFirst: integer;
   L, T, Info, Code, Box, Alert: string;
-  C: Char;
+  C: char;
   Para, Sub, Cells, Aligns, ItemList: TStringList;
   M, M2: TListMark;
-  Loose, Trailing, More: Boolean;
+  Loose, Trailing, More: boolean;
 
   procedure Emit(const X: string);
-  var K, LastLine: integer;
+  var
+    K, LastLine: integer;
   begin
     Result := Result + X + LF;
     if not TopLevel then Exit;
@@ -809,23 +897,27 @@ var
     FBlockMap[K].HTML := X + LF;
   end;
 
-  procedure Heading(ALevel: Integer; const AText: string);
-  var Base, Slug: string; K: Integer;
+  procedure Heading(ALevel: integer; const AText: string);
+  var
+    Base, Slug: string;
+    K: integer;
   begin
-    Base := MarkdownSlug(StringReplace(StringReplace(StringReplace(
-      AText, '`', '', [rfReplaceAll]), '*', '', [rfReplaceAll]), '~', '', [rfReplaceAll]));
-    Slug := Base; K := 0;
+    Base := MarkdownSlug(StringReplace(StringReplace(StringReplace(AText, '`', '', [rfReplaceAll]), '*', '', [rfReplaceAll]), '~', '', [rfReplaceAll]));
+    Slug := Base;
+    K := 0;
     while FSlugs.IndexOf(Slug) >= 0 do
     begin
-      Inc(K); Slug := Base + '-' + IntToStr(K);
+      Inc(K);
+      Slug := Base + '-' + IntToStr(K);
     end;
     FSlugs.Add(Slug);
-    Emit('<h' + IntToStr(ALevel) + ' id="' + Escape(Slug) + '">' + Inline(AText) +
-      '</h' + IntToStr(ALevel) + '>');
+    Emit('<h' + IntToStr(ALevel) + ' id="' + Escape(Slug) + '">' + Inline(AText) + '</h' + IntToStr(ALevel) + '>');
   end;
 
   procedure FlushPara;
-  var K: Integer; Txt: string;
+  var
+    K: integer;
+    Txt: string;
   begin
     if Para.Count = 0 then Exit;
     Txt := '';
@@ -837,11 +929,12 @@ var
     Txt := TrimRight(Txt);
     FirstLine := ParaFirst;
     if Tight then Emit(Inline(Txt))
-    else Emit('<p>' + Inline(Txt) + '</p>');
+    else
+      Emit('<p>' + Inline(Txt) + '</p>');
     Para.Clear;
   end;
 
-  function AlignAttr(K: Integer): string;
+  function AlignAttr(K: integer): string;
   begin
     Result := '';
     if (K < Aligns.Count) and (Aligns[K] <> '') then
@@ -849,7 +942,8 @@ var
   end;
 
   function Row(const Line, CellTag: string): string;
-  var K: Integer;
+  var
+    K: integer;
   begin
     SplitCells(Line, Cells);
     Result := '<tr>';
@@ -885,7 +979,9 @@ begin
       L := Lines[I];
       if IsBlank(L) then
       begin
-        FlushPara; Inc(I); Continue;
+        FlushPara;
+        Inc(I);
+        Continue;
       end;
 
       FirstLine := I;
@@ -894,7 +990,9 @@ begin
       begin
         if Para.Count > 0 then
         begin
-          Para.Add(L); Inc(I); Continue;        // a wrapped line, indented
+          Para.Add(L);
+          Inc(I);
+          Continue;        // a wrapped line, indented
         end;
         { indented code: runs over blank lines, but the blank lines after
           its last line are not part of it }
@@ -934,7 +1032,8 @@ begin
         T := Copy(TrimLeft(L), 5, MaxInt);
         while (Pos('-->', T) = 0) and (I + 1 < Lines.Count) do
         begin
-          Inc(I); T := Lines[I];
+          Inc(I);
+          T := Lines[I];
         end;
         Inc(I);
         Continue;
@@ -982,32 +1081,29 @@ begin
         begin
           L := Lines[I];
           if IsQuote(L, T) then Sub.Add(T)
-          else if not IsBlank(L) and (Sub.Count > 0) and not IsBlank(Sub[Sub.Count - 1]) and
-            not StartsBlock(L) and not FenceOpen(Sub) then Sub.Add(L)
-          else Break;
+          else if not IsBlank(L) and (Sub.Count > 0) and not IsBlank(Sub[Sub.Count - 1]) and not StartsBlock(L) and not FenceOpen(Sub) then Sub.Add(L)
+          else
+            Break;
           Inc(I);
         end;
         { GitHub's alerts: "> [!NOTE]" on a line of its own }
         Alert := '';
         T := UpperCase(Trim(Sub[0]));
-        if (T = '[!NOTE]') or (T = '[!TIP]') or (T = '[!IMPORTANT]') or
-          (T = '[!WARNING]') or (T = '[!CAUTION]') then
+        if (T = '[!NOTE]') or (T = '[!TIP]') or (T = '[!IMPORTANT]') or (T = '[!WARNING]') or (T = '[!CAUTION]') then
         begin
           Alert := Copy(T, 3, Length(T) - 3);
           Sub.Delete(0);
           Alert := UpperCase(Alert[1]) + LowerCase(Copy(Alert, 2, MaxInt));
         end;
         if Alert <> '' then
-          Emit('<blockquote class="markdown-alert markdown-alert-' + LowerCase(Alert) +
-            '">' + LF + '<p class="markdown-alert-title"><strong>' + Alert +
-            '</strong></p>' + LF + Blocks(Sub, False) + '</blockquote>')
+          Emit('<blockquote class="markdown-alert markdown-alert-' + LowerCase(Alert) + '">' + LF + '<p class="markdown-alert-title"><strong>' +
+            Alert + '</strong></p>' + LF + Blocks(Sub, False) + '</blockquote>')
         else
           Emit('<blockquote>' + LF + Blocks(Sub, False) + '</blockquote>');
         Continue;
       end;
 
-      if IsListItem(L, M) and ((Para.Count = 0) or
-        (not M.Empty and (not M.Ordered or (M.Start = 1)))) then
+      if IsListItem(L, M) and ((Para.Count = 0) or (not M.Empty and (not M.Ordered or (M.Start = 1)))) then
       begin
         FlushPara;
         FirstLine := I;
@@ -1024,9 +1120,9 @@ begin
             else if LeadSpaces(L) >= M.Content then Sub.Add(Copy(L, M.Content + 1, MaxInt))
             { a wrapped line that was not indented still belongs to the
               paragraph it continues }
-            else if not IsBlank(Sub[Sub.Count - 1]) and not StartsBlock(L) and
-              not IsListItem(L, M2) and not FenceOpen(Sub) then Sub.Add(TrimLeft(L))
-            else Break;
+            else if not IsBlank(Sub[Sub.Count - 1]) and not StartsBlock(L) and not IsListItem(L, M2) and not FenceOpen(Sub) then Sub.Add(TrimLeft(L))
+            else
+              Break;
             Inc(I);
           end;
           Trailing := False;
@@ -1039,17 +1135,16 @@ begin
             on the next }
           if (Sub.Count > 1) and IsBlank(Sub[0]) then Sub.Delete(0);
           if HasBlankBetween(Sub) then Loose := True;
-          More := (I < Lines.Count) and not IsRule(Lines[I]) and
-            IsListItem(Lines[I], M2) and (M2.Ordered = M.Ordered) and (M2.Ch = M.Ch);
+          More := (I < Lines.Count) and not IsRule(Lines[I]) and IsListItem(Lines[I], M2) and (M2.Ordered = M.Ordered) and (M2.Ch = M.Ch);
           if Trailing and More then Loose := True;
           { a task: "[ ]" or "[x]" and a space before the words }
           Box := '';
           T := Sub[0];
-          if (Length(T) >= 3) and (T[1] = '[') and (T[3] = ']') and
-            (T[2] in [' ', 'x', 'X']) and ((Length(T) = 3) or (T[4] = ' ')) then
+          if (Length(T) >= 3) and (T[1] = '[') and (T[3] = ']') and (T[2] in [' ', 'x', 'X']) and ((Length(T) = 3) or (T[4] = ' ')) then
           begin
             if T[2] = ' ' then Box := '<input type="checkbox" disabled="">'
-            else Box := '<input type="checkbox" disabled="" checked="">';
+            else
+              Box := '<input type="checkbox" disabled="" checked="">';
             Sub[0] := Copy(T, 5, MaxInt);
           end;
           ItemList.Add(Box + #1 + Sub.Text);
@@ -1078,9 +1173,11 @@ begin
         if M.Ordered then
         begin
           if M.Start <> 1 then Emit('<ol start="' + IntToStr(M.Start) + '">' + LF + T + '</ol>')
-          else Emit('<ol>' + LF + T + '</ol>');
+          else
+            Emit('<ol>' + LF + T + '</ol>');
         end
-        else Emit('<ul>' + LF + T + '</ul>');
+        else
+          Emit('<ul>' + LF + T + '</ul>');
         Continue;
       end;
 
@@ -1118,12 +1215,19 @@ begin
     end;
     FlushPara;
   finally
-    Para.Free; Sub.Free; Cells.Free; Aligns.Free; ItemList.Free;
+    Para.Free;
+    Sub.Free;
+    Cells.Free;
+    Aligns.Free;
+    ItemList.Free;
   end;
 end;
 
-function TMarkdown.Inline(const S: string; Links: Boolean): string;
-var P, N, K: Integer; C: Char; Part: string;
+function TMarkdown.Inline(const S: string; Links: boolean): string;
+var
+  P, N, K: integer;
+  C: char;
+  Part: string;
 begin
   Result := '';
   P := 1;
@@ -1136,28 +1240,29 @@ begin
       '\':
         if CharAt(S, P + 1) = LF then
         begin
-          Part := '<br>' + LF; N := 2;
+          Part := '<br>' + LF;
+          N := 2;
         end
         else if (P < Length(S)) and IsPunct(S[P + 1]) then
         begin
-          Part := Escape(S[P + 1]); N := 2;
+          Part := Escape(S[P + 1]);
+          N := 2;
         end;
       '`':
+      begin
+        K := SkipCodeSpan(S, P);
+        N := RunLength(S, P, '`');
+        if K > P + N then
         begin
-          K := SkipCodeSpan(S, P);
-          N := RunLength(S, P, '`');
-          if K > P + N then
-          begin
-            Part := Copy(S, P + N, K - P - 2 * N);
-            Part := StringReplace(Part, LF, ' ', [rfReplaceAll]);
-            if (Length(Part) >= 2) and (Part[1] = ' ') and (Part[Length(Part)] = ' ') and
-              (Trim(Part) <> '') then Part := Copy(Part, 2, Length(Part) - 2);
-            Part := '<code>' + Escape(Part) + '</code>';
-            N := K - P;
-          end
-          else
-            Part := Copy(S, P, N);
-        end;
+          Part := Copy(S, P + N, K - P - 2 * N);
+          Part := StringReplace(Part, LF, ' ', [rfReplaceAll]);
+          if (Length(Part) >= 2) and (Part[1] = ' ') and (Part[Length(Part)] = ' ') and (Trim(Part) <> '') then Part := Copy(Part, 2, Length(Part) - 2);
+          Part := '<code>' + Escape(Part) + '</code>';
+          N := K - P;
+        end
+        else
+          Part := Copy(S, P, N);
+      end;
       '<':
         N := TryAngle(S, P, Part);
       '!':
@@ -1175,22 +1280,24 @@ begin
       '*', '_', '~':
         N := TryEmphasis(S, P, Links, Part);
       '&':
-        begin
-          N := EntityAt(S, P);
-          if N > 0 then Part := Copy(S, P, N);
-        end;
+      begin
+        N := EntityAt(S, P);
+        if N > 0 then Part := Copy(S, P, N);
+      end;
       'h', 'w', 'H', 'W':
         if Links and ((P = 1) or (S[P - 1] in [' ', LF, '(', '*', '_', '~'])) then
           N := TryBareURL(S, P, Part);
       LF:
-        begin
-          { two spaces before the end of a line break it }
-          K := Length(Result);
-          while (K > 0) and (Result[K] = ' ') do Dec(K);
-          if Length(Result) - K >= 2 then Part := '<br>' + LF else Part := LF;
-          SetLength(Result, K);
-          N := 1;
-        end;
+      begin
+        { two spaces before the end of a line break it }
+        K := Length(Result);
+        while (K > 0) and (Result[K] = ' ') do Dec(K);
+        if Length(Result) - K >= 2 then Part := '<br>' + LF
+        else
+          Part := LF;
+        SetLength(Result, K);
+        N := 1;
+      end;
     end;
     if N > 0 then
     begin
@@ -1207,8 +1314,11 @@ end;
 
 { <https://...>, <someone@example.com>, a comment, or - when trusted - a
   tag. }
-function TMarkdown.TryAngle(const S: string; P: Integer; var Output: string): Integer;
-var Q, K: Integer; Body: string; IsMail: Boolean;
+function TMarkdown.TryAngle(const S: string; P: integer; var Output: string): integer;
+var
+  Q, K: integer;
+  Body: string;
+  IsMail: boolean;
 begin
   Result := 0;
   if Copy(S, P, 4) = '<!--' then
@@ -1237,9 +1347,7 @@ begin
       Exit(Q - P + 1);
     end;
   end;
-  if (imoRawHTML in FOptions) and
-    ((CharAt(S, P + 1) in ['a'..'z', 'A'..'Z']) or
-     ((CharAt(S, P + 1) = '/') and (CharAt(S, P + 2) in ['a'..'z', 'A'..'Z']))) then
+  if (imoRawHTML in FOptions) and ((CharAt(S, P + 1) in ['a'..'z', 'A'..'Z']) or ((CharAt(S, P + 1) = '/') and (CharAt(S, P + 2) in ['a'..'z', 'A'..'Z']))) then
   begin
     Q := P + 1;
     while (Q <= Length(S)) and (S[Q] <> '>') do Inc(Q);
@@ -1257,9 +1365,12 @@ end;
   InkMarkdownInlineTags, keeping only its class and title.  Anything else
   answers 0 and is shown as the text it is - a /tiles <folder> placeholder,
   a block tag, a script. }
-function TMarkdown.TryInlineTag(const S: string; P: Integer; var Output: string): Integer;
-var Q, A, E: Integer; Raw, Name, Attrs, Key, Val: string; Closing: Boolean;
-  QuoteC: Char;
+function TMarkdown.TryInlineTag(const S: string; P: integer; var Output: string): integer;
+var
+  Q, A, E: integer;
+  Raw, Name, Attrs, Key, Val: string;
+  Closing: boolean;
+  QuoteC: char;
 begin
   Result := 0;
   Q := P + 1;
@@ -1290,7 +1401,8 @@ begin
     while (E <= Length(Raw)) and not (Raw[E] in ['=', ' ', #9]) do Inc(E);
     Key := LowerCase(Copy(Raw, A, E - A));
     if Key = '' then Break;
-    A := E; Val := '';
+    A := E;
+    Val := '';
     while (A <= Length(Raw)) and (Raw[A] in [' ', #9]) do Inc(A);
     if (A <= Length(Raw)) and (Raw[A] = '=') then
     begin
@@ -1298,15 +1410,19 @@ begin
       while (A <= Length(Raw)) and (Raw[A] in [' ', #9]) do Inc(A);
       if (A <= Length(Raw)) and (Raw[A] in ['"', '''']) then
       begin
-        QuoteC := Raw[A]; Inc(A); E := A;
+        QuoteC := Raw[A];
+        Inc(A);
+        E := A;
         while (E <= Length(Raw)) and (Raw[E] <> QuoteC) do Inc(E);
-        Val := Copy(Raw, A, E - A); A := E + 1;
+        Val := Copy(Raw, A, E - A);
+        A := E + 1;
       end
       else
       begin
         E := A;
         while (E <= Length(Raw)) and not (Raw[E] in [' ', #9]) do Inc(E);
-        Val := Copy(Raw, A, E - A); A := E;
+        Val := Copy(Raw, A, E - A);
+        A := E;
       end;
     end;
     if (Key = 'class') or (Key = 'title') then
@@ -1319,7 +1435,10 @@ end;
 function AttrValue(const Tag, Name: string): string; forward;
 
 function TMarkdown.ImageDescription(const S: string): string;
-var HTML, Tag: string; P, Q: integer; Quote: char;
+var
+  HTML, Tag: string;
+  P, Q: integer;
+  Quote: char;
 begin
   Result := '';
   HTML := Inline(S);
@@ -1333,7 +1452,9 @@ begin
       while Q <= Length(HTML) do
       begin
         if Quote <> #0 then
-        begin if HTML[Q] = Quote then Quote := #0 end
+        begin
+          if HTML[Q] = Quote then Quote := #0;
+        end
         else if HTML[Q] in ['"', #39] then Quote := HTML[Q]
         else if HTML[Q] = '>' then Break;
         Inc(Q);
@@ -1343,7 +1464,10 @@ begin
       P := Q + 1;
     end
     else
-    begin Result := Result + HTML[P]; Inc(P) end;
+    begin
+      Result := Result + HTML[P];
+      Inc(P);
+    end;
   end;
 end;
 
@@ -1353,8 +1477,10 @@ end;
 { [^label] where a note of that label was defined: its number, raised,
   linking down to the note.  The first reference carries the id the note
   links back to. }
-function TMarkdown.TryFootnote(const S: string; P: Integer; var Output: string): Integer;
-var Q, K: Integer; Name, Slug: string;
+function TMarkdown.TryFootnote(const S: string; P: integer; var Output: string): integer;
+var
+  Q, K: integer;
+  Name, Slug: string;
 begin
   Result := 0;
   Q := P + 2;
@@ -1378,7 +1504,10 @@ end;
   with a link back up to its reference - GitHub's list at the foot of the
   page.  A note may refer to another, which joins the end of the list. }
 function TMarkdown.FootnoteSection: string;
-var I, K: Integer; Name, Slug, Body: string; NoteLines: TStringList;
+var
+  I, K: integer;
+  Name, Slug, Body: string;
+  NoteLines: TStringList;
 begin
   Result := '';
   if FNoteOrder.Count = 0 then Exit;
@@ -1410,30 +1539,38 @@ begin
   Result := Result + '</ol>' + LF + '</section>' + LF;
 end;
 
-function TMarkdown.TryLink(const S: string; P: Integer; Image: Boolean; var Output: string): Integer;
-var Q, E, K, Depth: Integer; Text, Dest, Title: string; Found: Boolean;
-  Closer: Char;
+function TMarkdown.TryLink(const S: string; P: integer; Image: boolean; var Output: string): integer;
+var
+  Q, E, K, Depth: integer;
+  Text, Dest, Title: string;
+  Found: boolean;
+  Closer: char;
 begin
   Result := 0;
-  Q := P + 1; Depth := 1;
+  Q := P + 1;
+  Depth := 1;
   while Q <= Length(S) do
   begin
     case S[Q] of
       '\': Inc(Q);
-      '`': begin Q := SkipCodeSpan(S, Q); Continue end;
+      '`': begin
+        Q := SkipCodeSpan(S, Q);
+        Continue;
+      end;
       '[': Inc(Depth);
       ']':
-        begin
-          Dec(Depth);
-          if Depth = 0 then Break;
-        end;
+      begin
+        Dec(Depth);
+        if Depth = 0 then Break;
+      end;
     end;
     Inc(Q);
   end;
   if Q > Length(S) then Exit;
   Text := Copy(S, P + 1, Q - P - 1);
   Found := False;
-  Dest := ''; Title := '';
+  Dest := '';
+  Title := '';
   E := Q + 1;
   if CharAt(S, E) = '(' then
   begin
@@ -1444,9 +1581,12 @@ begin
       Inc(K);
       while (K <= Length(S)) and not (S[K] in ['>', LF]) do
       begin
-        Dest := Dest + S[K]; Inc(K);
+        Dest := Dest + S[K];
+        Inc(K);
       end;
-      if CharAt(S, K) = '>' then Inc(K) else K := Length(S) + 1;
+      if CharAt(S, K) = '>' then Inc(K)
+      else
+        K := Length(S) + 1;
     end
     else
     begin
@@ -1455,7 +1595,8 @@ begin
       begin
         if (S[K] = '\') and (K < Length(S)) then
         begin
-          Dest := Dest + S[K]; Inc(K);
+          Dest := Dest + S[K];
+          Inc(K);
         end
         else if S[K] = '(' then Inc(Depth)
         else if S[K] = ')' then
@@ -1470,13 +1611,16 @@ begin
     while (K <= Length(S)) and IsSpace(S[K]) do Inc(K);
     if (K <= Length(S)) and (S[K] in ['"', '''', '(']) then
     begin
-      if S[K] = '(' then Closer := ')' else Closer := S[K];
+      if S[K] = '(' then Closer := ')'
+      else
+        Closer := S[K];
       Inc(K);
       while (K <= Length(S)) and (S[K] <> Closer) do
       begin
         if (S[K] = '\') and (K < Length(S)) then
         begin
-          Title := Title + S[K]; Inc(K);
+          Title := Title + S[K];
+          Inc(K);
         end;
         Title := Title + S[K];
         Inc(K);
@@ -1491,7 +1635,8 @@ begin
     end
     else
     begin
-      Dest := ''; Title := '';
+      Dest := '';
+      Title := '';
     end;
   end;
   if not Found and (CharAt(S, E) = '[') then
@@ -1500,7 +1645,8 @@ begin
     while (K <= Length(S)) and not (S[K] in ['[', ']']) do Inc(K);
     if CharAt(S, K) <> ']' then Exit;
     if K = E + 1 then Found := Lookup(Text, Dest, Title)
-    else Found := Lookup(Copy(S, E + 1, K - E - 1), Dest, Title);
+    else
+      Found := Lookup(Copy(S, E + 1, K - E - 1), Dest, Title);
     if not Found then Exit;
     Result := K + 1 - P;
   end;
@@ -1512,18 +1658,19 @@ begin
   end;
   if Title <> '' then Title := ' title="' + LinkAttr(Title) + '"';
   if Image then
-    Output := '<img src="' + LinkAttr(Dest) + '" alt="' +
-      EscapeText(ImageDescription(Text)) + '"' + Title + '>'
+    Output := '<img src="' + LinkAttr(Dest) + '" alt="' + EscapeText(ImageDescription(Text)) + '"' + Title + '>'
   else
-    Output := '<a href="' + LinkAttr(Dest) + '"' + Title + '>' +
-      Inline(Text, False) + '</a>';
+    Output := '<a href="' + LinkAttr(Dest) + '"' + Title + '>' + Inline(Text, False) + '</a>';
 end;
 
 { *em* _em_ **strong** __strong__ ***both*** ~~struck~~.  An opener must be
   followed by something other than a space, a closer preceded by one, and an
   underscore may not sit inside a word - snake_case stays as typed. }
-function TMarkdown.TryEmphasis(const S: string; P: Integer; Links: Boolean; var Output: string): Integer;
-var C: Char; N, Q, M: Integer; Open, Close: string;
+function TMarkdown.TryEmphasis(const S: string; P: integer; Links: boolean; var Output: string): integer;
+var
+  C: char;
+  N, Q, M: integer;
+  Open, Close: string;
 begin
   Result := 0;
   C := S[P];
@@ -1551,16 +1698,27 @@ begin
     if S[Q] = C then
     begin
       M := RunLength(S, Q, C);
-      if (M = N) and not IsSpace(CharAt(S, Q - 1)) and
-        ((C <> '_') or not IsWordChar(CharAt(S, Q + M))) then
+      if (M = N) and not IsSpace(CharAt(S, Q - 1)) and ((C <> '_') or not IsWordChar(CharAt(S, Q + M))) then
       begin
-        if C = '~' then begin Open := '<del>'; Close := '</del>' end
-        else case N of
-          1: begin Open := '<em>'; Close := '</em>' end;
-          2: begin Open := '<strong>'; Close := '</strong>' end;
+        if C = '~' then
+        begin
+          Open := '<del>';
+          Close := '</del>';
+        end
         else
-          Open := '<strong><em>'; Close := '</em></strong>';
-        end;
+          case N of
+            1: begin
+              Open := '<em>';
+              Close := '</em>';
+            end;
+            2: begin
+              Open := '<strong>';
+              Close := '</strong>';
+            end;
+            else
+              Open := '<strong><em>';
+              Close := '</em></strong>';
+          end;
         Output := Open + Inline(Copy(S, P + N, Q - P - N), Links) + Close;
         Exit(Q + M - P);
       end;
@@ -1574,14 +1732,17 @@ end;
 { http://, https:// and www. addresses in running text, the way GitHub
   links them.  Trailing punctuation belongs to the sentence, and so does a
   closing bracket the address did not open. }
-function TMarkdown.TryBareURL(const S: string; P: Integer; var Output: string): Integer;
-var Q, Opened, K: Integer; URL, Href: string;
+function TMarkdown.TryBareURL(const S: string; P: integer; var Output: string): integer;
+var
+  Q, Opened, K: integer;
+  URL, Href: string;
 begin
   Result := 0;
   if SameText(Copy(S, P, 8), 'https://') then K := 8
   else if SameText(Copy(S, P, 7), 'http://') then K := 7
   else if SameText(Copy(S, P, 4), 'www.') then K := 4
-  else Exit;
+  else
+    Exit;
   Q := P + K;
   while (Q <= Length(S)) and not IsSpace(S[Q]) and (S[Q] <> '<') do Inc(Q);
   URL := Copy(S, P, Q - P);
@@ -1589,7 +1750,8 @@ begin
     SetLength(URL, Length(URL) - 1);
   Opened := 0;
   for Q := 1 to Length(URL) do
-    if URL[Q] = '(' then Inc(Opened) else if URL[Q] = ')' then Dec(Opened);
+    if URL[Q] = '(' then Inc(Opened)
+    else if URL[Q] = ')' then Dec(Opened);
   while (Opened < 0) and (URL <> '') and (URL[Length(URL)] = ')') do
   begin
     SetLength(URL, Length(URL) - 1);
@@ -1659,18 +1821,26 @@ begin
     ReadDefinitions(Lines);
     Result := Blocks(Lines, False, Capture);
     if not Capture then Result := Result + FootnoteSection;
-  finally Lines.Free end;
+  finally
+    Lines.Free
+  end;
 end;
 
 function MarkdownToHTML(const S: string; Options: TInkMarkdownOptions): string;
-var M: TMarkdown;
+var
+  M: TMarkdown;
 begin
   M := TMarkdown.Create(Options);
-  try Result := M.Convert(S) finally M.Free end;
+  try
+    Result := M.Convert(S)
+  finally
+    M.Free
+  end;
 end;
 
 function MarkdownBlocks(const S: string; Options: TInkMarkdownOptions): TInkMarkdownBlocks;
-var M: TMarkdown;
+var
+  M: TMarkdown;
 begin
   M := TMarkdown.Create(Options);
   try
@@ -1685,8 +1855,11 @@ end;
 
 { Whether the tag carries the attribute, and its value - '' for a bare
   attribute such as checked. }
-function FindAttr(const Tag, Name: string; out Value: string): Boolean;
-var P, Q: Integer; Key: string; Quote: Char;
+function FindAttr(const Tag, Name: string; out Value: string): boolean;
+var
+  P, Q: integer;
+  Key: string;
+  Quote: char;
 begin
   Result := False;
   Value := '';
@@ -1707,7 +1880,11 @@ begin
     Inc(P);
     while (P <= Length(Tag)) and IsSpace(Tag[P]) do Inc(P);
     Quote := #0;
-    if CharAt(Tag, P) in ['"', ''''] then begin Quote := Tag[P]; Inc(P) end;
+    if CharAt(Tag, P) in ['"', ''''] then
+    begin
+      Quote := Tag[P];
+      Inc(P);
+    end;
     Q := P;
     if Quote <> #0 then
       while (P <= Length(Tag)) and (Tag[P] <> Quote) do Inc(P)
@@ -1727,20 +1904,20 @@ begin
   FindAttr(Tag, Name, Result);
 end;
 
-function HasAttr(const Tag, Name: string): Boolean;
-var Value: string;
+function HasAttr(const Tag, Name: string): boolean;
+var
+  Value: string;
 begin
   Result := FindAttr(Tag, Name, Value);
 end;
 
-function CodepointToUTF8(N: Cardinal): string;
+function CodepointToUTF8(N: cardinal): string;
 begin
   if N < $80 then Result := Chr(N)
   else if N < $800 then Result := Chr($C0 or (N shr 6)) + Chr($80 or (N and $3F))
-  else if N < $10000 then Result := Chr($E0 or (N shr 12)) +
-    Chr($80 or ((N shr 6) and $3F)) + Chr($80 or (N and $3F))
-  else Result := Chr($F0 or (N shr 18)) + Chr($80 or ((N shr 12) and $3F)) +
-    Chr($80 or ((N shr 6) and $3F)) + Chr($80 or (N and $3F));
+  else if N < $10000 then Result := Chr($E0 or (N shr 12)) + Chr($80 or ((N shr 6) and $3F)) + Chr($80 or (N and $3F))
+  else
+    Result := Chr($F0 or (N shr 18)) + Chr($80 or ((N shr 12) and $3F)) + Chr($80 or ((N shr 6) and $3F)) + Chr($80 or (N and $3F));
 end;
 
 { An entity the inline renderer cannot read, as the character it stands for.
@@ -1751,9 +1928,12 @@ const
   Names: array[0..17] of string = ('nbsp', 'ndash', 'mdash', 'hellip', 'lsquo',
     'rsquo', 'ldquo', 'rdquo', 'larr', 'rarr', 'uarr', 'darr', 'times', 'middot',
     'bull', 'laquo', 'raquo', 'deg');
-  Codes: array[0..17] of Cardinal = ($A0, $2013, $2014, $2026, $2018, $2019,
+  Codes: array[0..17] of cardinal = ($A0, $2013, $2014, $2026, $2018, $2019,
     $201C, $201D, $2190, $2192, $2191, $2193, $D7, $B7, $2022, $AB, $BB, $B0);
-var Body: string; N: Int64; I: Integer;
+var
+  Body: string;
+  N: int64;
+  I: integer;
 begin
   Result := E;
   Body := Copy(E, 2, Length(E) - 2);
@@ -1777,11 +1957,11 @@ end;
 
 function HTMLToInk(const S: string; PreserveImages: boolean): string;
 var
-  P, Q, K, Quotes, SkipDepth: Integer;
+  P, Q, K, Quotes, SkipDepth: integer;
   Tag, Name, Text, Marker: string;
-  Closing, AtLineStart, Gapped, InPre, InTable, InHeading, ItemFresh: Boolean;
-  PreBreaks: Integer;
-  Lists: array of Integer;     // the next number, or -1 for bullets
+  Closing, AtLineStart, Gapped, InPre, InTable, InHeading, ItemFresh: boolean;
+  PreBreaks: integer;
+  Lists: array of integer;     // the next number, or -1 for bullets
   Output: string;
 
   procedure Put(const X: string);
@@ -1792,7 +1972,8 @@ var
   { what starts every drawn line: indentation for a nested list, the bars
     of the quotes it is in, and a list item's marker once }
   procedure LineStart;
-  var I: Integer;
+  var
+    I: integer;
   begin
     if not AtLineStart then Exit;
     AtLineStart := False;
@@ -1828,7 +2009,9 @@ var
   end;
 
   procedure AddText(const T: string);
-  var I, N: Integer; Chunk: string;
+  var
+    I, N: integer;
+    Chunk: string;
   begin
     if T = '' then Exit;
     Chunk := '';
@@ -1846,7 +2029,8 @@ var
         end;
         Chunk := Chunk + '&amp;';
       end
-      else Chunk := Chunk + T[I];
+      else
+        Chunk := Chunk + T[I];
       Inc(I);
     end;
     if InPre then
@@ -1889,16 +2073,20 @@ var
     end;
   end;
 
-  procedure OpenList(Ordered: Boolean);
+  procedure OpenList(Ordered: boolean);
   begin
-    if Length(Lists) = 0 then Gap else EndLine;
+    if Length(Lists) = 0 then Gap
+    else
+      EndLine;
     SetLength(Lists, Length(Lists) + 1);
     if Ordered then Lists[High(Lists)] := StrToIntDef(AttrValue(Tag, 'start'), 1)
-    else Lists[High(Lists)] := -1;
+    else
+      Lists[High(Lists)] := -1;
   end;
 
   function CellAlign: string;
-  var A: string;
+  var
+    A: string;
   begin
     A := LowerCase(AttrValue(Tag, 'align'));
     if A = '' then
@@ -1909,14 +2097,22 @@ var
     end;
     if A = 'center' then Result := '<center>'
     else if A = 'right' then Result := '<right>'
-    else Result := '';
+    else
+      Result := '';
   end;
 
 begin
   Output := '';
-  AtLineStart := True; Gapped := False; InPre := False; InTable := False;
-  InHeading := False; ItemFresh := False;
-  Quotes := 0; SkipDepth := 0; PreBreaks := 0; Marker := '';
+  AtLineStart := True;
+  Gapped := False;
+  InPre := False;
+  InTable := False;
+  InHeading := False;
+  ItemFresh := False;
+  Quotes := 0;
+  SkipDepth := 0;
+  PreBreaks := 0;
+  Marker := '';
   SetLength(Lists, 0);
   P := 1;
   while P <= Length(S) do
@@ -1950,7 +2146,9 @@ begin
     end;
     if (Name = 'head') or (Name = 'script') or (Name = 'style') or (Name = 'title') then
     begin
-      if Closing then SkipDepth := SkipDepth - 1 else Inc(SkipDepth);
+      if Closing then SkipDepth := SkipDepth - 1
+      else
+        Inc(SkipDepth);
       if SkipDepth < 0 then SkipDepth := 0;
       Continue;
     end;
@@ -1960,12 +2158,16 @@ begin
     begin
       if (Name = 'tr') or (Name = 'thead') or (Name = 'tbody') then
       begin
-        if Closing then Put('</' + Name + '>') else Put('<' + Name + '>');
+        if Closing then Put('</' + Name + '>')
+        else
+          Put('<' + Name + '>');
         Continue;
       end;
       if (Name = 'td') or (Name = 'th') then
       begin
-        if Closing then Put('</' + Name + '>') else Put('<' + Name + '>' + CellAlign);
+        if Closing then Put('</' + Name + '>')
+        else
+          Put('<' + Name + '>' + CellAlign);
         Continue;
       end;
       if (Name = 'br') or ((Name = 'p') and Closing) then
@@ -1995,10 +2197,10 @@ begin
     begin
       if Closing then EndLine
       else if ItemFresh then ItemFresh := False
-      else Gap;
+      else
+        Gap;
     end
-    else if (Name = 'div') or (Name = 'section') or (Name = 'article') or
-      (Name = 'header') or (Name = 'footer') or (Name = 'nav') or
+    else if (Name = 'div') or (Name = 'section') or (Name = 'article') or (Name = 'header') or (Name = 'footer') or (Name = 'nav') or
       (Name = 'figure') or (Name = 'figcaption') or (Name = 'dl') then
       EndLine
     else if Name = 'pre' then
@@ -2012,7 +2214,9 @@ begin
       end
       else
       begin
-        if ItemFresh then ItemFresh := False else Gap;
+        if ItemFresh then ItemFresh := False
+        else
+          Gap;
         LineStart;
         Put('<font face="' + InkMonoFace + '">');
         InPre := True;
@@ -2041,7 +2245,8 @@ begin
         if Length(Lists) > 0 then SetLength(Lists, Length(Lists) - 1);
         EndLine;
       end
-      else OpenList(Name = 'ol');
+      else
+        OpenList(Name = 'ol');
     end
     else if Name = 'li' then
     begin
@@ -2064,8 +2269,17 @@ begin
     end
     else if Name = 'dt' then
     begin
-      if Closing then begin Put('</b>'); EndLine end
-      else begin EndLine; LineStart; Put('<b>') end;
+      if Closing then
+      begin
+        Put('</b>');
+        EndLine;
+      end
+      else
+      begin
+        EndLine;
+        LineStart;
+        Put('<b>');
+      end;
     end
     else if Name = 'dd' then
     begin
@@ -2077,9 +2291,14 @@ begin
       if LowerCase(AttrValue(Tag, 'type')) = 'checkbox' then
       begin
         if HasAttr(Tag, 'checked') then Text := InkCheckboxMarkup(True)
-        else Text := InkCheckboxMarkup(False);
+        else
+          Text := InkCheckboxMarkup(False);
         if Marker <> '' then Marker := Text + ' '
-        else begin LineStart; Put(Text + ' ') end;
+        else
+        begin
+          LineStart;
+          Put(Text + ' ');
+        end;
       end;
     end
     else if Name = 'hr' then
@@ -2118,19 +2337,25 @@ begin
       else if (Name = 's') or (Name = 'del') or (Name = 'strike') then Text := 's'
       else if (Name = 'u') or (Name = 'ins') then Text := 'u'
       else if (Name = 'sup') or (Name = 'sub') then Text := Name
-      else Text := '';
+      else
+        Text := '';
       if Text <> '' then
       begin
         if not Closing then LineStart;
-        if Closing then Put('</' + Text + '>') else Put('<' + Text + '>');
+        if Closing then Put('</' + Text + '>')
+        else
+          Put('<' + Text + '>');
       end
-      else if ((Name = 'code') or (Name = 'kbd') or (Name = 'tt') or (Name = 'samp')) and
-        not InPre and not InHeading then
+      else if ((Name = 'code') or (Name = 'kbd') or (Name = 'tt') or (Name = 'samp')) and not InPre and not InHeading then
       begin
         { a heading's size is a font tag too, and the renderer does not
           nest them: code in a heading stays in the heading's face }
         if Closing then Put('</font>')
-        else begin LineStart; Put('<font face="' + InkMonoFace + '">') end;
+        else
+        begin
+          LineStart;
+          Put('<font face="' + InkMonoFace + '">');
+        end;
       end
       else if Name = 'a' then
       begin
@@ -2138,8 +2363,7 @@ begin
         else if AttrValue(Tag, 'href') <> '' then
         begin
           LineStart;
-          Put('<a href="' + Escape(StringReplace(StringReplace(StringReplace(
-            AttrValue(Tag, 'href'), '&quot;', '"', [rfReplaceAll]),
+          Put('<a href="' + Escape(StringReplace(StringReplace(StringReplace(AttrValue(Tag, 'href'), '&quot;', '"', [rfReplaceAll]),
             '&lt;', '<', [rfReplaceAll]), '&amp;', '&', [rfReplaceAll])) + '"');
           if AttrValue(Tag, 'title') <> '' then Put(' title="' + AttrValue(Tag, 'title') + '"');
           Put('>');
@@ -2147,8 +2371,13 @@ begin
       end
       else if Name = 'img' then
       begin
-        if PreserveImages then begin LineStart; Put(Tag) end
-        else AddText(AttrValue(Tag, 'alt'));
+        if PreserveImages then
+        begin
+          LineStart;
+          Put(Tag);
+        end
+        else
+          AddText(AttrValue(Tag, 'alt'));
       end
       else if Name = 'font' then
       begin
@@ -2174,10 +2403,7 @@ begin
     Result := MarkdownToInk(S)
   else if AFormat = itfPlain then
     { shown as written: the three characters that are markup, escaped }
-    Result := StringReplace(StringReplace(StringReplace(S,
-      '&', '&amp;', [rfReplaceAll]),
-      '<', '&lt;', [rfReplaceAll]),
-      '>', '&gt;', [rfReplaceAll])
+    Result := StringReplace(StringReplace(StringReplace(S, '&', '&amp;', [rfReplaceAll]), '<', '&lt;', [rfReplaceAll]), '>', '&gt;', [rfReplaceAll])
   else
     Result := S;
 end;
@@ -2187,6 +2413,7 @@ initialization
   InkMarkdownInlineTags.CommaText :=
     'b,i,em,strong,u,s,del,ins,code,kbd,samp,sub,sup,br,span,small,mark,abbr';
   InkMarkdownInlineTags.CaseSensitive := False;
+
 finalization
   InkMarkdownInlineTags.Free;
 end.

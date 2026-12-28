@@ -38,15 +38,15 @@ type
     ibkCell);     { a table cell: a block container }
 
   TInkEdges = record
-    Left, Top, Right, Bottom: Integer;
+    Left, Top, Right, Bottom: integer;
   end;
 
   TInkBox = class
   private
     FKids: TFPList;
-    FMinW, FMaxW: Integer;
-    FWidthsKnown: Boolean;
-    function GetKid(I: Integer): TInkBox;
+    FMinW, FMaxW: integer;
+    FWidthsKnown: boolean;
+    function GetKid(I: integer): TInkBox;
   public
     Kind: TInkBoxKind;
     { the element it is made from; nil for an anonymous box }
@@ -54,11 +54,11 @@ type
     { a box with no style of its own: a run of text, or a table part
       filled in around stray cells.  A ::before or ::after box has no node
       but is not anonymous: PseudoOf is its element, Pseudo which one. }
-    Anon: Boolean;
+    Anon: boolean;
     PseudoOf: TInkNode;
     Pseudo: string;
     { the element's ::before and ::after that stay among its words }
-    InlineBefore, InlineAfter: Boolean;
+    InlineBefore, InlineAfter: boolean;
     Style: TInkStyle;
     Parent: TInkBox;
     { a text box: the element and text nodes of its run, in order.  Each
@@ -67,38 +67,38 @@ type
     { a list item's marker, on the first text box inside the item, and
       whether it stands inside the text rather than out in the margin }
     Marker: string;
-    MarkerInside: Boolean;
+    MarkerInside: boolean;
     { what the host keeps for the box - the page's block for a text box -
       and a number of its own }
     Data: TObject;
     Tag: PtrInt;
     { where the box ended up: its border box, page pixels }
-    X, Y, W, H: Integer;
+    X, Y, W, H: integer;
     Margin, Border, Padding: TInkEdges;
     { out of the flow }
-    Floating, Absolute: Boolean;
+    Floating, Absolute: boolean;
     { a table cell's spans }
-    ColSpan, RowSpan: Integer;
+    ColSpan, RowSpan: integer;
     { where an absolute box would have been, had it been in the flow }
-    StaticX, StaticY: Integer;
+    StaticX, StaticY: integer;
     { a text box: where its words go - the content box, unless a float
       beside it takes some of the width or pushes the first line down }
-    TextX, TextY, TextW: Integer;
+    TextX, TextY, TextW: integer;
     constructor Create(AKind: TInkBoxKind; ANode: TInkNode; AStyle: TInkStyle);
     destructor Destroy; override;
     procedure Add(ABox: TInkBox);
-    function Count: Integer;
-    property Kids[I: Integer]: TInkBox read GetKid; default;
+    function Count: integer;
+    property Kids[I: integer]: TInkBox read GetKid; default;
     { the content box, page pixels }
-    function ContentX: Integer;
-    function ContentY: Integer;
-    function ContentW: Integer;
-    function ContentH: Integer;
+    function ContentX: integer;
+    function ContentY: integer;
+    function ContentW: integer;
+    function ContentH: integer;
     { the padding box: what a background fills inside the borders }
     function PaddingRect: TRect;
     function BorderRect: TRect;
     { moves the box and everything in it }
-    procedure Shift(DX, DY: Integer);
+    procedure Shift(DX, DY: integer);
   end;
 
   { What the host knows that the layout does not: how tall a run of text is
@@ -106,10 +106,10 @@ type
     is.  Widths include nothing of the box's own edges. }
   TInkLayoutMeasure = class
   public
-    function TextHeight(ABox: TInkBox; AWidth: Integer): Integer; virtual; abstract;
-    procedure TextWidths(ABox: TInkBox; out AMin, AMax: Integer); virtual; abstract;
+    function TextHeight(ABox: TInkBox; AWidth: integer): integer; virtual; abstract;
+    procedure TextWidths(ABox: TInkBox; out AMin, AMax: integer); virtual; abstract;
     { 0, 0 when there is no picture to measure }
-    procedure ImageSize(ABox: TInkBox; out AWidth, AHeight: Integer); virtual; abstract;
+    procedure ImageSize(ABox: TInkBox; out AWidth, AHeight: integer); virtual; abstract;
   end;
 
   TInkLayout = class
@@ -117,9 +117,9 @@ type
     FRoot: TInkBox;
     FStyler: TInkStyler;
     FMeasure: TInkLayoutMeasure;
-    FViewW, FViewH: Integer;
+    FViewW, FViewH: integer;
     FAbsolutes: TFPList;
-    FHeight: Integer;
+    FHeight: integer;
     procedure Build(ADoc: TInkDocument);
     function MakeBox(N: TInkNode; AParent: TInkBox): TInkBox;
     procedure AddPseudo(ABox: TInkBox; N: TInkNode; const APseudo: string);
@@ -134,18 +134,18 @@ type
       AStyler.Compute }
     procedure BuildFrom(ADoc: TInkDocument);
     { lays everything out for a viewport of this size }
-    procedure Run(AViewWidth, AViewHeight: Integer);
+    procedure Run(AViewWidth, AViewHeight: integer);
     { every box, in tree order, to ACallback - for the host to find its own }
     property Root: TInkBox read FRoot;
     { how tall the page is, every box included }
-    property Height: Integer read FHeight;
+    property Height: integer read FHeight;
   end;
 
 { a list marker's text for a list-style-type and a number: "3.", "c.", "•" }
-function InkListMarker(const AType: string; ANumber: Integer): string;
+function InkListMarker(const AType: string; ANumber: integer): string;
 { a border width in whole pixels; one that is there stays at least a pixel,
   however far the page is zoomed out }
-function BorderPx(S: TInkStyle; const AProp: string): Integer;
+function BorderPx(S: TInkStyle; const AProp: string): integer;
 
 implementation
 
@@ -154,21 +154,25 @@ implementation
 constructor TInkBox.Create(AKind: TInkBoxKind; ANode: TInkNode; AStyle: TInkStyle);
 begin
   inherited Create;
-  Kind := AKind; Node := ANode; Style := AStyle;
+  Kind := AKind;
+  Node := ANode;
+  Style := AStyle;
   Anon := ANode = nil;
   FKids := TFPList.Create;
-  ColSpan := 1; RowSpan := 1;
+  ColSpan := 1;
+  RowSpan := 1;
 end;
 
 destructor TInkBox.Destroy;
-var I: Integer;
+var
+  I: integer;
 begin
   for I := 0 to FKids.Count - 1 do TInkBox(FKids[I]).Free;
   FKids.Free;
   inherited Destroy;
 end;
 
-function TInkBox.GetKid(I: Integer): TInkBox;
+function TInkBox.GetKid(I: integer): TInkBox;
 begin
   Result := TInkBox(FKids[I]);
 end;
@@ -179,27 +183,27 @@ begin
   FKids.Add(ABox);
 end;
 
-function TInkBox.Count: Integer;
+function TInkBox.Count: integer;
 begin
   Result := FKids.Count;
 end;
 
-function TInkBox.ContentX: Integer;
+function TInkBox.ContentX: integer;
 begin
   Result := X + Border.Left + Padding.Left;
 end;
 
-function TInkBox.ContentY: Integer;
+function TInkBox.ContentY: integer;
 begin
   Result := Y + Border.Top + Padding.Top;
 end;
 
-function TInkBox.ContentW: Integer;
+function TInkBox.ContentW: integer;
 begin
   Result := Max(0, W - Border.Left - Border.Right - Padding.Left - Padding.Right);
 end;
 
-function TInkBox.ContentH: Integer;
+function TInkBox.ContentH: integer;
 begin
   Result := Max(0, H - Border.Top - Border.Bottom - Padding.Top - Padding.Bottom);
 end;
@@ -214,31 +218,40 @@ begin
   Result := Rect(X, Y, X + W, Y + H);
 end;
 
-procedure TInkBox.Shift(DX, DY: Integer);
-var I: Integer;
+procedure TInkBox.Shift(DX, DY: integer);
+var
+  I: integer;
 begin
   if (DX = 0) and (DY = 0) then Exit;
-  Inc(X, DX); Inc(Y, DY);
-  Inc(StaticX, DX); Inc(StaticY, DY);
-  Inc(TextX, DX); Inc(TextY, DY);
+  Inc(X, DX);
+  Inc(Y, DY);
+  Inc(StaticX, DX);
+  Inc(StaticY, DY);
+  Inc(TextX, DX);
+  Inc(TextY, DY);
   for I := 0 to FKids.Count - 1 do TInkBox(FKids[I]).Shift(DX, DY);
 end;
 
 { ------------------------------------------------------------- markers }
 
-function Roman(N: Integer): string;
+function Roman(N: integer): string;
 const
-  V: array[0..12] of Integer = (1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1);
+  V: array[0..12] of integer = (1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1);
   S: array[0..12] of string = ('m', 'cm', 'd', 'cd', 'c', 'xc', 'l', 'xl', 'x', 'ix', 'v', 'iv', 'i');
-var I: Integer;
+var
+  I: integer;
 begin
   Result := '';
   if (N <= 0) or (N >= 4000) then Exit(IntToStr(N));
   for I := 0 to 12 do
-    while N >= V[I] do begin Result := Result + S[I]; Dec(N, V[I]) end;
+    while N >= V[I] do
+    begin
+      Result := Result + S[I];
+      Dec(N, V[I]);
+    end;
 end;
 
-function Alpha(N: Integer): string;
+function Alpha(N: integer): string;
 begin
   Result := '';
   if N <= 0 then Exit(IntToStr(N));
@@ -250,7 +263,7 @@ begin
   end;
 end;
 
-function InkListMarker(const AType: string; ANumber: Integer): string;
+function InkListMarker(const AType: string; ANumber: integer): string;
 begin
   case LowerCase(Trim(AType)) of
     'none', '': Result := '';
@@ -266,10 +279,11 @@ begin
     'lower-roman': Result := Roman(ANumber) + '.';
     'upper-roman': Result := UpperCase(Roman(ANumber)) + '.';
     'lower-greek': Result := InkCodepointToUTF8($3B1 + ((ANumber - 1) mod 24)) + '.';
-  else
-    { a quoted string is the marker itself }
-    if (AType <> '') and (AType[1] in ['"', '''']) then Result := Copy(AType, 2, Length(AType) - 2)
-    else Result := '•';
+    else
+      { a quoted string is the marker itself }
+      if (AType <> '') and (AType[1] in ['"', '''']) then Result := Copy(AType, 2, Length(AType) - 2)
+      else
+        Result := '•';
   end;
 end;
 
@@ -280,16 +294,16 @@ begin
   Result := S.Keyword('display');
 end;
 
-function IsInlineLevel(const D: string): Boolean;
+function IsInlineLevel(const D: string): boolean;
 begin
-  Result := (D = 'inline') or (D = 'inline-block') or (D = 'ruby') or (D = 'ruby-text') or
-    (D = 'inline-flex') or (D = 'inline-grid') or (D = 'inline-table');
+  Result := (D = 'inline') or (D = 'inline-block') or (D = 'ruby') or (D = 'ruby-text') or (D = 'inline-flex') or (D = 'inline-grid') or (D = 'inline-table');
 end;
 
 constructor TInkLayout.Create(AStyler: TInkStyler; AMeasure: TInkLayoutMeasure);
 begin
   inherited Create;
-  FStyler := AStyler; FMeasure := AMeasure;
+  FStyler := AStyler;
+  FMeasure := AMeasure;
   FAbsolutes := TFPList.Create;
 end;
 
@@ -307,7 +321,8 @@ begin
 end;
 
 procedure TInkLayout.Build(ADoc: TInkDocument);
-var Html: TInkNode;
+var
+  Html: TInkNode;
 begin
   Html := ADoc.DocumentElement;
   if (Html = nil) or (FStyler.StyleOf(Html) = nil) then Exit;
@@ -323,17 +338,20 @@ begin
 end;
 
 { drawn from outside the text: a picture, a drawing, a frame }
-function IsReplaced(N: TInkNode): Boolean;
+function IsReplaced(N: TInkNode): boolean;
 begin
-  Result := (N.Name = 'img') or (N.Name = 'video') or (N.Name = 'canvas') or
-    (N.Name = 'iframe') or (N.Name = 'embed') or (N.Name = 'object') or
+  Result := (N.Name = 'img') or (N.Name = 'video') or (N.Name = 'canvas') or (N.Name = 'iframe') or (N.Name = 'embed') or (N.Name = 'object') or
     ((N.Namespace = insSVG) and (N.Name = 'svg'));
 end;
 
 { what a row holds that is not a cell goes into a cell made for it, as a
   browser does: cells made display: block stack in one cell }
 procedure CellsOfRow(ARow: TInkBox);
-var I, J: Integer; K, Cell: TInkBox; Kids: TFPList; Blank: Boolean;
+var
+  I, J: integer;
+  K, Cell: TInkBox;
+  Kids: TFPList;
+  Blank: boolean;
 begin
   Kids := TFPList.Create;
   try
@@ -354,18 +372,25 @@ begin
       if Cell = nil then
       begin
         Cell := TInkBox.Create(ibkCell, nil, ARow.Style);
-        Cell.Parent := ARow; Cell.ColSpan := 1; Cell.RowSpan := 1;
+        Cell.Parent := ARow;
+        Cell.ColSpan := 1;
+        Cell.RowSpan := 1;
         Kids.Add(Cell);
       end;
       Cell.FKids.Add(K);
       K.Parent := Cell;
     end;
     ARow.FKids.Assign(Kids);
-  finally Kids.Free end;
+  finally
+    Kids.Free
+  end;
 end;
 
 function TInkLayout.MakeBox(N: TInkNode; AParent: TInkBox): TInkBox;
-var S: TInkStyle; D: string; K: TInkBoxKind;
+var
+  S: TInkStyle;
+  D: string;
+  K: TInkBoxKind;
 begin
   Result := nil;
   S := FStyler.StyleOf(N);
@@ -385,8 +410,8 @@ begin
     'table', 'inline-table': K := ibkTable;
     'table-row': K := ibkRow;
     'table-cell': K := ibkCell;
-  else
-    K := ibkBlock;
+    else
+      K := ibkBlock;
   end;
   Result := TInkBox.Create(K, N, S);
   Result.Parent := AParent;
@@ -402,8 +427,7 @@ begin
   AddPseudo(Result, N, 'after');
   if K = ibkRow then CellsOfRow(Result);
   { a block holding nothing but one run of text is that run }
-  if (K = ibkBlock) and (Result.Count = 1) and (Result[0].Kind = ibkText) and
-    (Result[0].Anon) then
+  if (K = ibkBlock) and (Result.Count = 1) and (Result[0].Kind = ibkText) and (Result[0].Anon) then
   begin
     Result.Kind := ibkText;
     Result.Inline := Result[0].Inline;
@@ -421,7 +445,11 @@ end;
   run of text at that end; where there is none, or where it is a box of its
   own - a flex or grid item, a block, a float - it gets a box }
 procedure TInkLayout.AddPseudo(ABox: TInkBox; N: TInkNode; const APseudo: string);
-var PS: TInkStyle; C, D: string; P, Joined: TInkBox; Boxed: Boolean;
+var
+  PS: TInkStyle;
+  C, D: string;
+  P, Joined: TInkBox;
+  Boxed: boolean;
 begin
   if ABox.Kind in [ibkImage, ibkTable, ibkRow] then Exit;
   PS := FStyler.PseudoStyleOf(N, APseudo);
@@ -430,30 +458,45 @@ begin
   if D = 'none' then Exit;
   C := LowerCase(Trim(PS.Value('content')));
   if (C = '') or (C = 'none') or (C = 'normal') then Exit;
-  Boxed := (ABox.Kind in [ibkFlex, ibkGrid]) or not IsInlineLevel(D) or
-    (PS.Keyword('float') <> 'none') or (PS.Keyword('position') = 'absolute') or
+  Boxed := (ABox.Kind in [ibkFlex, ibkGrid]) or not IsInlineLevel(D) or (PS.Keyword('float') <> 'none') or (PS.Keyword('position') = 'absolute') or
     (PS.Keyword('position') = 'fixed');
   if not Boxed then
   begin
     Joined := nil;
     if ABox.Count > 0 then
-      if APseudo = 'before' then Joined := ABox[0] else Joined := ABox[ABox.Count - 1];
+      if APseudo = 'before' then Joined := ABox[0]
+      else
+        Joined := ABox[ABox.Count - 1];
     if (Joined <> nil) and Joined.Anon and (Joined.Kind = ibkText) then
     begin
-      if APseudo = 'before' then Joined.InlineBefore := True else Joined.InlineAfter := True;
+      if APseudo = 'before' then Joined.InlineBefore := True
+      else
+        Joined.InlineAfter := True;
       Exit;
     end;
   end;
   if (C = '""') or (C = '''''') then P := TInkBox.Create(ibkBlock, nil, PS)
-  else P := TInkBox.Create(ibkText, nil, PS);
-  P.Anon := False; P.PseudoOf := N; P.Pseudo := APseudo; P.Parent := ABox;
+  else
+    P := TInkBox.Create(ibkText, nil, PS);
+  P.Anon := False;
+  P.PseudoOf := N;
+  P.Pseudo := APseudo;
+  P.Parent := ABox;
   P.Floating := PS.Keyword('float') <> 'none';
   P.Absolute := (PS.Keyword('position') = 'absolute') or (PS.Keyword('position') = 'fixed');
-  if APseudo = 'before' then ABox.FKids.Insert(0, P) else ABox.FKids.Add(P);
+  if APseudo = 'before' then ABox.FKids.Insert(0, P)
+  else
+    ABox.FKids.Add(P);
 end;
 
 procedure TInkLayout.FinishRun(AOwner: TInkBox; var ARun: TInkBox);
-var I: Integer; Visible: Boolean; N: TInkNode; T: string; K: Integer; B: TInkBox;
+var
+  I: integer;
+  Visible: boolean;
+  N: TInkNode;
+  T: string;
+  K: integer;
+  B: TInkBox;
 begin
   if ARun = nil then Exit;
   { a run of nothing but white space between blocks is not a line }
@@ -462,16 +505,24 @@ begin
   begin
     N := ARun.Inline[I];
     if (N.Kind = inkElement) and (N.Name = 'img') then Continue;
-    if N.Kind = inkElement then begin Visible := True; Break end;
+    if N.Kind = inkElement then
+    begin
+      Visible := True;
+      Break;
+    end;
     T := N.Data;
     for K := 1 to Length(T) do
-      if not (T[K] in [' ', #9, #10, #12, #13]) then begin Visible := True; Break end;
+      if not (T[K] in [' ', #9, #10, #12, #13]) then
+      begin
+        Visible := True;
+        Break;
+      end;
     if Visible then Break;
     { white space that is kept is content }
-    if (FStyler.StyleOf(N.Parent) <> nil) and
-      (Pos('pre', FStyler.StyleOf(N.Parent).Keyword('white-space')) > 0) and (T <> '') then
+    if (FStyler.StyleOf(N.Parent) <> nil) and (Pos('pre', FStyler.StyleOf(N.Parent).Keyword('white-space')) > 0) and (T <> '') then
     begin
-      Visible := True; Break;
+      Visible := True;
+      Break;
     end;
   end;
   if Visible then AOwner.Add(ARun)
@@ -492,7 +543,8 @@ end;
 { an inline-level node joins the run being gathered; a block inside an
   inline ends the run and stands on its own }
 procedure TInkLayout.AddInline(AOwner: TInkBox; var ARun: TInkBox; N: TInkNode);
-var K: Integer;
+var
+  K: integer;
 begin
   if ARun = nil then
   begin
@@ -506,8 +558,11 @@ end;
 
 { whether an inline element holds a block somewhere inside, which a run
   cannot carry }
-function HoldsBlock(AStyler: TInkStyler; N: TInkNode): Boolean;
-var C: TInkNode; S: TInkStyle; D: string;
+function HoldsBlock(AStyler: TInkStyler; N: TInkNode): boolean;
+var
+  C: TInkNode;
+  S: TInkStyle;
+  D: string;
 begin
   C := N.FirstChild;
   while C <> nil do
@@ -529,7 +584,12 @@ begin
 end;
 
 procedure TInkLayout.BuildChildren(AOwner: TInkBox; AFrom: TInkNode);
-var C: TInkNode; S: TInkStyle; D: string; Words_, B: TInkBox; InFlex: Boolean;
+var
+  C: TInkNode;
+  S: TInkStyle;
+  D: string;
+  Words_, B: TInkBox;
+  InFlex: boolean;
 begin
   Words_ := nil;
   InFlex := AOwner.Kind in [ibkFlex, ibkGrid];
@@ -544,57 +604,61 @@ begin
           AddInline(AOwner, Words_, C);
           FinishRun(AOwner, Words_);
         end
-        else AddInline(AOwner, Words_, C);
+        else
+          AddInline(AOwner, Words_, C);
       inkElement:
+      begin
+        S := FStyler.StyleOf(C);
+        if S = nil then
         begin
-          S := FStyler.StyleOf(C);
-          if S = nil then begin C := C.NextSibling; Continue end;
-          D := Disp(S);
-          if D = 'none' then
-          else if D = 'contents' then
+          C := C.NextSibling;
+          Continue;
+        end;
+        D := Disp(S);
+        if D = 'none' then
+        else if D = 'contents' then
+        begin
+          FinishRun(AOwner, Words_);
+          BuildChildren(AOwner, C);
+        end
+        else if (C.Name = 'details') and not C.HasAttribute('open') and (AFrom.Name <> 'details') then
+        begin
+          { a shut <details> shows its summary only }
+          FinishRun(AOwner, Words_);
+          B := MakeBox(C, AOwner);
+          if B <> nil then AOwner.Add(B);
+        end
+        else if (AFrom.Name = 'details') and not AFrom.HasAttribute('open') and not ((C.Name = 'summary') and (C = FirstChildNamed(AFrom, 'summary'))) then
+        else if InFlex then
+        begin
+          FinishRun(AOwner, Words_);
+          B := MakeBox(C, AOwner);
+          if B <> nil then AOwner.Add(B);
+        end
+        else if (C.Name = 'img') and IsInlineLevel(D) and (S.Keyword('float') = 'none') and (S.Keyword('position') <> 'absolute') and
+          (S.Keyword('position') <> 'fixed') then
+          { a picture joins the words beside it; one with none stays a box }
+          AddInline(AOwner, Words_, C)
+        else if IsInlineLevel(D) and not IsReplaced(C) and (S.Keyword('float') = 'none') and (S.Keyword('position') <> 'absolute') and
+          (S.Keyword('position') <> 'fixed') then
+        begin
+          if HoldsBlock(FStyler, C) then
           begin
+              { an inline holding a block or a picture: its pieces stand at the
+                run's level, and the text in them still wears its style }
             FinishRun(AOwner, Words_);
             BuildChildren(AOwner, C);
           end
-          else if (C.Name = 'details') and not C.HasAttribute('open') and
-            (AFrom.Name <> 'details') then
-          begin
-            { a shut <details> shows its summary only }
-            FinishRun(AOwner, Words_);
-            B := MakeBox(C, AOwner);
-            if B <> nil then AOwner.Add(B);
-          end
-          else if (AFrom.Name = 'details') and not AFrom.HasAttribute('open') and
-            not ((C.Name = 'summary') and (C = FirstChildNamed(AFrom, 'summary'))) then
-          else if InFlex then
-          begin
-            FinishRun(AOwner, Words_);
-            B := MakeBox(C, AOwner);
-            if B <> nil then AOwner.Add(B);
-          end
-          else if (C.Name = 'img') and IsInlineLevel(D) and (S.Keyword('float') = 'none') and
-            (S.Keyword('position') <> 'absolute') and (S.Keyword('position') <> 'fixed') then
-            { a picture joins the words beside it; one with none stays a box }
-            AddInline(AOwner, Words_, C)
-          else if IsInlineLevel(D) and not IsReplaced(C) and (S.Keyword('float') = 'none') and
-            (S.Keyword('position') <> 'absolute') and (S.Keyword('position') <> 'fixed') then
-          begin
-            if HoldsBlock(FStyler, C) then
-            begin
-              { an inline holding a block or a picture: its pieces stand at the
-                run's level, and the text in them still wears its style }
-              FinishRun(AOwner, Words_);
-              BuildChildren(AOwner, C);
-            end
-            else AddInline(AOwner, Words_, C);
-          end
           else
-          begin
-            FinishRun(AOwner, Words_);
-            B := MakeBox(C, AOwner);
-            if B <> nil then AOwner.Add(B);
-          end;
+            AddInline(AOwner, Words_, C);
+        end
+        else
+        begin
+          FinishRun(AOwner, Words_);
+          B := MakeBox(C, AOwner);
+          if B <> nil then AOwner.Add(B);
         end;
+      end;
     end;
     C := C.NextSibling;
   end;
@@ -603,12 +667,16 @@ end;
 
 { list items' markers, numbered the way their list counts }
 procedure TInkLayout.Markers(ABox: TInkBox);
-var I, Num, Step: Integer; K: TInkBox; S: TInkStyle;
+var
+  I, Num, Step: integer;
+  K: TInkBox;
+  S: TInkStyle;
 
   { the first line inside an item - not inside a list, a table or a flex or
     grid of its own, whose lines are theirs }
   function FirstText(B: TInkBox): TInkBox;
-  var J: Integer;
+  var
+    J: integer;
   begin
     if B.Kind = ibkText then Exit(B);
     if B.Kind <> ibkBlock then Exit(nil);
@@ -623,7 +691,8 @@ var I, Num, Step: Integer; K: TInkBox; S: TInkStyle;
   end;
 
   procedure Mark(Item: TInkBox; AText: string);
-  var T, Empty: TInkBox;
+  var
+    T, Empty: TInkBox;
   begin
     if AText = '' then Exit;
     T := FirstText(Item);
@@ -640,12 +709,14 @@ var I, Num, Step: Integer; K: TInkBox; S: TInkStyle;
   end;
 
 begin
-  Num := 1; Step := 1;
+  Num := 1;
+  Step := 1;
   if (ABox.Node <> nil) and (ABox.Node.Name = 'ol') then
   begin
     if ABox.Node.HasAttribute('reversed') then
     begin
-      Step := -1; Num := 0;
+      Step := -1;
+      Num := 0;
       for I := 0 to ABox.Count - 1 do
         if ABox[I].Style.Keyword('display') = 'list-item' then Inc(Num);
     end;
@@ -671,53 +742,61 @@ type
   { a run of collapsing margins: the largest positive and the most
     negative, which add up to the gap }
   TCollapse = record
-    Pos, Neg: Integer;
+    Pos, Neg: integer;
   end;
 
   { the floats of one block formatting context, in page pixels }
   TFloats = class
     Rects: array of TRect;
-    Lefts: array of Boolean;
-    procedure Add(const R: TRect; ALeft: Boolean);
+    Lefts: array of boolean;
+    procedure Add(const R: TRect; ALeft: boolean);
     { the room between the floats over [Y1, Y2), inside [ALeft, ARight) }
-    procedure Room(Y1, Y2, ALeft, ARight: Integer; out L, R: Integer);
-    function Bottom(ALeft, ARight: Boolean): Integer;
+    procedure Room(Y1, Y2, ALeft, ARight: integer; out L, R: integer);
+    function Bottom(ALeft, ARight: boolean): integer;
     { the lowest float bottom below Y, or Y itself when none }
-    function NextBottom(Y: Integer): Integer;
+    function NextBottom(Y: integer): integer;
   end;
 
-procedure TFloats.Add(const R: TRect; ALeft: Boolean);
-var K: Integer;
+procedure TFloats.Add(const R: TRect; ALeft: boolean);
+var
+  K: integer;
 begin
   K := Length(Rects);
-  SetLength(Rects, K + 1); SetLength(Lefts, K + 1);
-  Rects[K] := R; Lefts[K] := ALeft;
+  SetLength(Rects, K + 1);
+  SetLength(Lefts, K + 1);
+  Rects[K] := R;
+  Lefts[K] := ALeft;
 end;
 
-procedure TFloats.Room(Y1, Y2, ALeft, ARight: Integer; out L, R: Integer);
-var I: Integer;
+procedure TFloats.Room(Y1, Y2, ALeft, ARight: integer; out L, R: integer);
+var
+  I: integer;
 begin
-  L := ALeft; R := ARight;
+  L := ALeft;
+  R := ARight;
   if Y2 <= Y1 then Y2 := Y1 + 1;
   for I := 0 to High(Rects) do
     if (Rects[I].Top < Y2) and (Rects[I].Bottom > Y1) then
     begin
       if Lefts[I] then L := Max(L, Rects[I].Right)
-      else R := Min(R, Rects[I].Left);
+      else
+        R := Min(R, Rects[I].Left);
     end;
 end;
 
-function TFloats.Bottom(ALeft, ARight: Boolean): Integer;
-var I: Integer;
+function TFloats.Bottom(ALeft, ARight: boolean): integer;
+var
+  I: integer;
 begin
-  Result := Low(Integer);
+  Result := Low(integer);
   for I := 0 to High(Rects) do
     if (Lefts[I] and ALeft) or (not Lefts[I] and ARight) then
       Result := Max(Result, Rects[I].Bottom);
 end;
 
-function TFloats.NextBottom(Y: Integer): Integer;
-var I: Integer;
+function TFloats.NextBottom(Y: integer): integer;
+var
+  I: integer;
 begin
   Result := MaxInt;
   for I := 0 to High(Rects) do
@@ -725,50 +804,59 @@ begin
   if Result = MaxInt then Result := Y;
 end;
 
-procedure Gather(var C: TCollapse; V: Integer); inline;
+procedure Gather(var C: TCollapse; V: integer); inline;
 begin
-  if V > 0 then C.Pos := Max(C.Pos, V) else C.Neg := Min(C.Neg, V);
+  if V > 0 then C.Pos := Max(C.Pos, V)
+  else
+    C.Neg := Min(C.Neg, V);
 end;
 
-function GapOf(const C: TCollapse): Integer; inline;
+function GapOf(const C: TCollapse): integer; inline;
 begin
   Result := C.Pos + C.Neg;
 end;
 
 { a length property in whole pixels; ADefault for auto, none, normal and
   anything else that is not a length }
-function Len(S: TInkStyle; const AProp: string; APercentOf: Double; ADefault: Integer): Integer;
-var V: string;
+function Len(S: TInkStyle; const AProp: string; APercentOf: double; ADefault: integer): integer;
+var
+  V: string;
 begin
   V := S.Keyword(AProp);
-  if (V = '') or (V = 'auto') or (V = 'none') or (V = 'normal') or (V = 'fit-content') or
-    (V = 'min-content') or (V = 'max-content') then Exit(ADefault);
+  if (V = '') or (V = 'auto') or (V = 'none') or (V = 'normal') or (V = 'fit-content') or (V = 'min-content') or (V = 'max-content') then Exit(ADefault);
   if (Pos('%', V) > 0) and (APercentOf < 0) then Exit(ADefault);
   Result := Round(S.Length(V, Max(0, APercentOf), ADefault));
 end;
 
-function BorderPx(S: TInkStyle; const AProp: string): Integer;
-var W: Double;
+function BorderPx(S: TInkStyle; const AProp: string): integer;
+var
+  W: double;
 begin
   W := S.Px(AProp);
-  if W > 0 then Result := Max(1, Round(W)) else Result := 0;
+  if W > 0 then Result := Max(1, Round(W))
+  else
+    Result := 0;
 end;
 
-function IsAuto(S: TInkStyle; const AProp: string): Boolean; inline;
-var V: string;
+function IsAuto(S: TInkStyle; const AProp: string): boolean; inline;
+var
+  V: string;
 begin
   V := S.Keyword(AProp);
   Result := (V = 'auto') or (V = '');
 end;
 
-procedure Edges(B: TInkBox; ACBW: Integer);
-var S: TInkStyle;
+procedure Edges(B: TInkBox; ACBW: integer);
+var
+  S: TInkStyle;
 begin
   S := B.Style;
   if B.Anon then
   begin
     { an anonymous box has none of its own }
-    B.Margin := Default(TInkEdges); B.Border := Default(TInkEdges); B.Padding := Default(TInkEdges);
+    B.Margin := Default(TInkEdges);
+    B.Border := Default(TInkEdges);
+    B.Padding := Default(TInkEdges);
     Exit;
   end;
   B.Margin.Left := Len(S, 'margin-left', ACBW, 0);
@@ -785,23 +873,23 @@ begin
   B.Padding.Bottom := Max(0, Len(S, 'padding-bottom', ACBW, 0));
 end;
 
-function EdgesH(B: TInkBox): Integer; inline;
+function EdgesH(B: TInkBox): integer; inline;
 begin
   Result := B.Border.Left + B.Border.Right + B.Padding.Left + B.Padding.Right;
 end;
 
-function EdgesV(B: TInkBox): Integer; inline;
+function EdgesV(B: TInkBox): integer; inline;
 begin
   Result := B.Border.Top + B.Border.Bottom + B.Padding.Top + B.Padding.Bottom;
 end;
 
-function BorderBoxSizing(B: TInkBox): Boolean; inline;
+function BorderBoxSizing(B: TInkBox): boolean; inline;
 begin
   Result := (not B.Anon) and (B.Style.Keyword('box-sizing') = 'border-box');
 end;
 
 { a width property as a border-box width, -1 for auto }
-function SpecW(B: TInkBox; const AProp: string; ACBW: Integer): Integer;
+function SpecW(B: TInkBox; const AProp: string; ACBW: integer): integer;
 begin
   if B.Anon then Exit(-1);
   Result := Len(B.Style, AProp, ACBW, -1);
@@ -809,7 +897,7 @@ begin
   if not BorderBoxSizing(B) then Inc(Result, EdgesH(B));
 end;
 
-function SpecH(B: TInkBox; const AProp: string; ACBH: Integer): Integer;
+function SpecH(B: TInkBox; const AProp: string; ACBH: integer): integer;
 begin
   if B.Anon then Exit(-1);
   Result := Len(B.Style, AProp, ACBH, -1);
@@ -818,8 +906,9 @@ begin
 end;
 
 { a border-box width kept within min-width and max-width }
-function ClampW(B: TInkBox; AW, ACBW: Integer): Integer;
-var V: Integer;
+function ClampW(B: TInkBox; AW, ACBW: integer): integer;
+var
+  V: integer;
 begin
   Result := AW;
   V := SpecW(B, 'max-width', ACBW);
@@ -830,39 +919,83 @@ begin
 end;
 
 { a min or max size as a content-box length: no min is 0, no max no limit }
-function ContentLimit(ASpec, AEdges: Integer; AIsMax: Boolean): Double;
+function ContentLimit(ASpec, AEdges: integer; AIsMax: boolean): double;
 begin
   if ASpec >= 0 then Result := Max(0, ASpec - AEdges)
   else if AIsMax then Result := MaxInt
-  else Result := 0;
+  else
+    Result := 0;
 end;
 
 { a picture of AW x AH kept within its min and max sizes with its shape
   kept: the table in CSS 2.1 section 10.4 }
-procedure FitRatio(AW, AH, MinW, MaxW, MinH, MaxH: Double; out W, H: Double);
+procedure FitRatio(AW, AH, MinW, MaxW, MinH, MaxH: double; out W, H: double);
 begin
-  MaxW := Max(MinW, MaxW); MaxH := Max(MinH, MaxH);
-  W := AW; H := AH;
+  MaxW := Max(MinW, MaxW);
+  MaxH := Max(MinH, MaxH);
+  W := AW;
+  H := AH;
   if (AW > MaxW) and (AH > MaxH) then
   begin
-    if MaxW / AW <= MaxH / AH then begin W := MaxW; H := Max(MinH, MaxW * AH / AW) end
-    else begin W := Max(MinW, MaxH * AW / AH); H := MaxH end;
+    if MaxW / AW <= MaxH / AH then
+    begin
+      W := MaxW;
+      H := Max(MinH, MaxW * AH / AW);
+    end
+    else
+    begin
+      W := Max(MinW, MaxH * AW / AH);
+      H := MaxH;
+    end;
   end
   else if (AW < MinW) and (AH < MinH) then
   begin
-    if MinW / AW <= MinH / AH then begin W := Min(MaxW, MinH * AW / AH); H := MinH end
-    else begin W := MinW; H := Min(MaxH, MinW * AH / AW) end;
+    if MinW / AW <= MinH / AH then
+    begin
+      W := Min(MaxW, MinH * AW / AH);
+      H := MinH;
+    end
+    else
+    begin
+      W := MinW;
+      H := Min(MaxH, MinW * AH / AW);
+    end;
   end
-  else if (AW < MinW) and (AH > MaxH) then begin W := MinW; H := MaxH end
-  else if (AW > MaxW) and (AH < MinH) then begin W := MaxW; H := MinH end
-  else if AW > MaxW then begin W := MaxW; H := Max(MaxW * AH / AW, MinH) end
-  else if AW < MinW then begin W := MinW; H := Min(MinW * AH / AW, MaxH) end
-  else if AH > MaxH then begin W := Max(MaxH * AW / AH, MinW); H := MaxH end
-  else if AH < MinH then begin W := Min(MinH * AW / AH, MaxW); H := MinH end;
+  else if (AW < MinW) and (AH > MaxH) then
+  begin
+    W := MinW;
+    H := MaxH;
+  end
+  else if (AW > MaxW) and (AH < MinH) then
+  begin
+    W := MaxW;
+    H := MinH;
+  end
+  else if AW > MaxW then
+  begin
+    W := MaxW;
+    H := Max(MaxW * AH / AW, MinH);
+  end
+  else if AW < MinW then
+  begin
+    W := MinW;
+    H := Min(MinW * AH / AW, MaxH);
+  end
+  else if AH > MaxH then
+  begin
+    W := Max(MaxH * AW / AH, MinW);
+    H := MaxH;
+  end
+  else if AH < MinH then
+  begin
+    W := Min(MinH * AW / AH, MaxW);
+    H := MinH;
+  end;
 end;
 
-function ClampH(B: TInkBox; AH, ACBH: Integer): Integer;
-var V: Integer;
+function ClampH(B: TInkBox; AH, ACBH: integer): integer;
+var
+  V: integer;
 begin
   Result := AH;
   V := SpecH(B, 'max-height', ACBH);
@@ -874,8 +1007,9 @@ end;
 
 { whether a box starts a new block formatting context: its floats are its
   own, and its margins do not collapse through it }
-function IsBFC(B: TInkBox): Boolean;
-var O, D: string;
+function IsBFC(B: TInkBox): boolean;
+var
+  O, D: string;
 begin
   if (B.Parent = nil) or B.Floating or B.Absolute then Exit(True);
   if B.Kind in [ibkFlex, ibkGrid, ibkTable, ibkCell, ibkImage] then Exit(True);
@@ -886,13 +1020,14 @@ begin
   Result := ((O <> 'visible') and (O <> 'clip')) or (D = 'flow-root') or (D = 'inline-block');
 end;
 
-function InFlow(B: TInkBox): Boolean; inline;
+function InFlow(B: TInkBox): boolean; inline;
 begin
   Result := not B.Floating and not B.Absolute;
 end;
 
 function FirstInFlow(B: TInkBox): TInkBox;
-var I: Integer;
+var
+  I: integer;
 begin
   for I := 0 to B.Count - 1 do
     if InFlow(B[I]) then Exit(B[I]);
@@ -900,30 +1035,30 @@ begin
 end;
 
 function LastInFlow(B: TInkBox): TInkBox;
-var I: Integer;
+var
+  I: integer;
 begin
   for I := B.Count - 1 downto 0 do
     if InFlow(B[I]) then Exit(B[I]);
   Result := nil;
 end;
 
-function TopCollapses(B: TInkBox): Boolean;
+function TopCollapses(B: TInkBox): boolean;
 begin
-  Result := (B.Kind = ibkBlock) and not IsBFC(B) and (B.Border.Top = 0) and
-    (B.Padding.Top = 0) and (FirstInFlow(B) <> nil);
+  Result := (B.Kind = ibkBlock) and not IsBFC(B) and (B.Border.Top = 0) and (B.Padding.Top = 0) and (FirstInFlow(B) <> nil);
 end;
 
-function BottomCollapses(B: TInkBox): Boolean;
+function BottomCollapses(B: TInkBox): boolean;
 begin
-  Result := (B.Kind = ibkBlock) and not IsBFC(B) and (B.Border.Bottom = 0) and
-    (B.Padding.Bottom = 0) and IsAuto(B.Style, 'height') and (LastInFlow(B) <> nil) and
-    ((B.Anon) or (Len(B.Style, 'min-height', 0, 0) <= 0));
+  Result := (B.Kind = ibkBlock) and not IsBFC(B) and (B.Border.Bottom = 0) and (B.Padding.Bottom = 0) and IsAuto(B.Style, 'height') and
+    (LastInFlow(B) <> nil) and ((B.Anon) or (Len(B.Style, 'min-height', 0, 0) <= 0));
 end;
 
 { the margins that end up above a box: its own, with its first child's
   when they meet }
-procedure TopMargins(B: TInkBox; ACBW: Integer; var C: TCollapse);
-var F: TInkBox;
+procedure TopMargins(B: TInkBox; ACBW: integer; var C: TCollapse);
+var
+  F: TInkBox;
 begin
   Edges(B, ACBW);
   Gather(C, B.Margin.Top);
@@ -935,7 +1070,8 @@ begin
 end;
 
 procedure BottomMargins(B: TInkBox; var C: TCollapse);
-var L: TInkBox;
+var
+  L: TInkBox;
 begin
   Gather(C, B.Margin.Bottom);
   if BottomCollapses(B) then
@@ -951,107 +1087,134 @@ type
   TFlow = class
     Layout: TInkLayout;
     Measure: TInkLayoutMeasure;
-    ViewW, ViewH: Integer;
+    ViewW, ViewH: integer;
     Absolutes: TFPList;
-    procedure Widths(B: TInkBox; out AMin, AMax: Integer);
+    procedure Widths(B: TInkBox; out AMin, AMax: integer);
     { the same from the content alone, whatever width the box asks for -
       what the flex minimum and a table column go by }
-    procedure ContentWidths(B: TInkBox; out AMin, AMax: Integer);
-    function ShrinkToFit(B: TInkBox; AAvail: Integer): Integer;
-    procedure LayBox(B: TInkBox; AX, AY, ACBW, ACBH: Integer; AFloats: TFloats;
-      AForceW: Integer = -1; AShrink: Boolean = False);
-    function FlowKids(B: TInkBox; AFloats: TFloats): Integer;
-    procedure LayFloat(K: TInkBox; AContainer: TInkBox; AY: Integer; AFloats: TFloats);
-    function LayFlex(B: TInkBox): Integer;
-    function LayGrid(B: TInkBox): Integer;
-    function LayTable(B: TInkBox; AForceW: Integer; ACBW: Integer): Integer;
-    procedure TableWidth(B: TInkBox; AAvail: Integer; out AW: Integer; ACBW: Integer);
-    procedure Relative(B: TInkBox; ACBW: Integer);
+    procedure ContentWidths(B: TInkBox; out AMin, AMax: integer);
+    function ShrinkToFit(B: TInkBox; AAvail: integer): integer;
+    procedure LayBox(B: TInkBox; AX, AY, ACBW, ACBH: integer; AFloats: TFloats; AForceW: integer = -1; AShrink: boolean = False);
+    function FlowKids(B: TInkBox; AFloats: TFloats): integer;
+    procedure LayFloat(K: TInkBox; AContainer: TInkBox; AY: integer; AFloats: TFloats);
+    function LayFlex(B: TInkBox): integer;
+    function LayGrid(B: TInkBox): integer;
+    function LayTable(B: TInkBox; AForceW: integer; ACBW: integer): integer;
+    procedure TableWidth(B: TInkBox; AAvail: integer; out AW: integer; ACBW: integer);
+    procedure Relative(B: TInkBox; ACBW: integer);
     procedure LayAbsolute(B: TInkBox);
   end;
 
 { the narrowest and widest a box can be, border box, without its margins }
-procedure TFlow.Widths(B: TInkBox; out AMin, AMax: Integer);
-var Spec: Integer;
+procedure TFlow.Widths(B: TInkBox; out AMin, AMax: integer);
+var
+  Spec: integer;
 begin
   ContentWidths(B, AMin, AMax);
   { a width the box asks for in pixels is the width }
   Spec := SpecW(B, 'width', -1);
   if (Spec >= 0) and (B.Kind <> ibkImage) then
   begin
-    AMin := Max(EdgesH(B), Spec); AMax := AMin;
+    AMin := Max(EdgesH(B), Spec);
+    AMax := AMin;
   end;
 end;
 
-procedure TFlow.ContentWidths(B: TInkBox; out AMin, AMax: Integer);
-var I, KMin, KMax, M, Gap, IW, IH, Sum, SumMin, Spec: Integer; K: TInkBox; Wrap, Row: Boolean;
+procedure TFlow.ContentWidths(B: TInkBox; out AMin, AMax: integer);
+var
+  I, KMin, KMax, M, Gap, IW, IH, Sum, SumMin, Spec: integer;
+  K: TInkBox;
+  Wrap, Row: boolean;
 begin
-  if B.FWidthsKnown then begin AMin := B.FMinW; AMax := B.FMaxW; Exit end;
+  if B.FWidthsKnown then
+  begin
+    AMin := B.FMinW;
+    AMax := B.FMaxW;
+    Exit;
+  end;
   Edges(B, 0);
-  AMin := 0; AMax := 0;
+  AMin := 0;
+  AMax := 0;
   case B.Kind of
     ibkText:
       Measure.TextWidths(B, AMin, AMax);
     ibkImage:
-      begin
-        Measure.ImageSize(B, IW, IH);
-        Spec := Len(B.Style, 'width', -1, -1);
-        if Spec >= 0 then IW := Spec
-        else if (Len(B.Style, 'height', -1, -1) >= 0) and (IH > 0) then
-          IW := Round(IW * Len(B.Style, 'height', -1, -1) / IH);
+    begin
+      Measure.ImageSize(B, IW, IH);
+      Spec := Len(B.Style, 'width', -1, -1);
+      if Spec >= 0 then IW := Spec
+      else if (Len(B.Style, 'height', -1, -1) >= 0) and (IH > 0) then
+        IW := Round(IW * Len(B.Style, 'height', -1, -1) / IH);
         { a picture that may shrink with its column has no width of its own
           it insists on }
-        if Pos('%', B.Style.Keyword('max-width')) > 0 then AMin := 0 else AMin := IW;
-        AMax := IW;
-      end;
+      if Pos('%', B.Style.Keyword('max-width')) > 0 then AMin := 0
+      else
+        AMin := IW;
+      AMax := IW;
+    end;
     ibkFlex:
+    begin
+      Row := Pos('column', B.Style.Keyword('flex-direction')) = 0;
+      Wrap := B.Style.Keyword('flex-wrap') <> 'nowrap';
+      Gap := Len(B.Style, 'column-gap', -1, 0);
+      Sum := 0;
+      SumMin := 0;
+      M := 0;
+      for I := 0 to B.Count - 1 do
       begin
-        Row := Pos('column', B.Style.Keyword('flex-direction')) = 0;
-        Wrap := B.Style.Keyword('flex-wrap') <> 'nowrap';
-        Gap := Len(B.Style, 'column-gap', -1, 0);
-        Sum := 0; SumMin := 0; M := 0;
-        for I := 0 to B.Count - 1 do
+        K := B[I];
+        if K.Absolute then Continue;
+        Widths(K, KMin, KMax);
+        Edges(K, 0);
+        Inc(KMin, Max(0, K.Margin.Left) + Max(0, K.Margin.Right));
+        Inc(KMax, Max(0, K.Margin.Left) + Max(0, K.Margin.Right));
+        if Row then
         begin
-          K := B[I];
-          if K.Absolute then Continue;
-          Widths(K, KMin, KMax);
-          Edges(K, 0);
-          Inc(KMin, Max(0, K.Margin.Left) + Max(0, K.Margin.Right));
-          Inc(KMax, Max(0, K.Margin.Left) + Max(0, K.Margin.Right));
-          if Row then
-          begin
-            if Sum > 0 then Inc(Sum, Gap);
-            Inc(Sum, KMax); Inc(SumMin, KMin); M := Max(M, KMin);
-          end
-          else begin Sum := Max(Sum, KMax); M := Max(M, KMin); SumMin := M end;
+          if Sum > 0 then Inc(Sum, Gap);
+          Inc(Sum, KMax);
+          Inc(SumMin, KMin);
+          M := Max(M, KMin);
+        end
+        else
+        begin
+          Sum := Max(Sum, KMax);
+          M := Max(M, KMin);
+          SumMin := M;
         end;
-        AMax := Sum;
-        if Row and not Wrap then AMin := SumMin else AMin := M;
       end;
+      AMax := Sum;
+      if Row and not Wrap then AMin := SumMin
+      else
+        AMin := M;
+    end;
     ibkTable, ibkRow:
+    begin
+      { the widest row: a light version of what layout works out }
+      Gap := 0;
+      if (B.Kind = ibkTable) and (B.Style.Keyword('border-collapse') <> 'collapse') then
+        Gap := Len(B.Style, 'border-spacing', -1, 0);
+      for I := 0 to B.Count - 1 do
       begin
-        { the widest row: a light version of what layout works out }
-        Gap := 0;
-        if (B.Kind = ibkTable) and (B.Style.Keyword('border-collapse') <> 'collapse') then
-          Gap := Len(B.Style, 'border-spacing', -1, 0);
+        Widths(B[I], KMin, KMax);
+        AMin := Max(AMin, KMin);
+        AMax := Max(AMax, KMax);
+      end;
+      if B.Kind = ibkRow then
+      begin
+        AMin := 0;
+        AMax := 0;
         for I := 0 to B.Count - 1 do
         begin
           Widths(B[I], KMin, KMax);
-          AMin := Max(AMin, KMin); AMax := Max(AMax, KMax);
+          Inc(AMin, KMin);
+          Inc(AMax, KMax);
         end;
-        if B.Kind = ibkRow then
-        begin
-          AMin := 0; AMax := 0;
-          for I := 0 to B.Count - 1 do
-          begin
-            Widths(B[I], KMin, KMax);
-            Inc(AMin, KMin); Inc(AMax, KMax);
-          end;
-        end;
-        Inc(AMin, 2 * Gap); Inc(AMax, 2 * Gap);
       end;
-  else
-    { a block, a cell, a grid: the widest of what it holds }
+      Inc(AMin, 2 * Gap);
+      Inc(AMax, 2 * Gap);
+    end;
+    else
+      { a block, a cell, a grid: the widest of what it holds }
     begin
       Sum := 0;
       for I := 0 to B.Count - 1 do
@@ -1078,29 +1241,39 @@ begin
   Edges(B, 0);
   if B.Kind <> ibkTable then
   begin
-    Inc(AMin, EdgesH(B)); Inc(AMax, EdgesH(B));
+    Inc(AMin, EdgesH(B));
+    Inc(AMax, EdgesH(B));
   end;
   AMax := Max(AMax, AMin);
-  B.FMinW := AMin; B.FMaxW := AMax; B.FWidthsKnown := True;
+  B.FMinW := AMin;
+  B.FMaxW := AMax;
+  B.FWidthsKnown := True;
 end;
 
 { as wide as the content, no wider than the room, no narrower than its
   narrowest - how floats, absolutes and inline blocks are sized }
-function TFlow.ShrinkToFit(B: TInkBox; AAvail: Integer): Integer;
-var MinW, MaxW: Integer;
+function TFlow.ShrinkToFit(B: TInkBox; AAvail: integer): integer;
+var
+  MinW, MaxW: integer;
 begin
   Widths(B, MinW, MaxW);
   Result := Min(Max(MinW, AAvail), MaxW);
 end;
 
-procedure TFlow.LayFloat(K: TInkBox; AContainer: TInkBox; AY: Integer; AFloats: TFloats);
-var Y, L, R, OuterW, OuterH, CX, CW, NewX: Integer; Own: TFloats; Left: Boolean;
+procedure TFlow.LayFloat(K: TInkBox; AContainer: TInkBox; AY: integer; AFloats: TFloats);
+var
+  Y, L, R, OuterW, OuterH, CX, CW, NewX: integer;
+  Own: TFloats;
+  Left: boolean;
 begin
-  CX := AContainer.ContentX; CW := AContainer.ContentW;
+  CX := AContainer.ContentX;
+  CW := AContainer.ContentW;
   Own := TFloats.Create;
   try
     LayBox(K, 0, 0, CW, -1, Own, -1, True);
-  finally Own.Free end;
+  finally
+    Own.Free
+  end;
   OuterW := K.W + K.Margin.Left + K.Margin.Right;
   OuterH := K.H + K.Margin.Top + K.Margin.Bottom;
   Left := K.Style.Keyword('float') <> 'right';
@@ -1111,18 +1284,25 @@ begin
     if (R - L >= OuterW) or (AFloats.NextBottom(Y) = Y) then Break;
     Y := AFloats.NextBottom(Y);
   until False;
-  if Left then NewX := L + K.Margin.Left else NewX := R - K.Margin.Right - K.W;
+  if Left then NewX := L + K.Margin.Left
+  else
+    NewX := R - K.Margin.Right - K.W;
   K.Shift(NewX - K.X, Y + K.Margin.Top - K.Y);
   AFloats.Add(Rect(K.X - K.Margin.Left, Y, K.X + K.W + K.Margin.Right, Y + OuterH), Left);
 end;
 
 { the in-flow children of a block, one under another, with their margins
   collapsing; the height they take }
-function TFlow.FlowKids(B: TInkBox; AFloats: TFloats): Integer;
-var I, Y, CW, CX, ClearY: Integer; K: TInkBox; Pending, Top: TCollapse; First, Absorb: Boolean;
+function TFlow.FlowKids(B: TInkBox; AFloats: TFloats): integer;
+var
+  I, Y, CW, CX, ClearY: integer;
+  K: TInkBox;
+  Pending, Top: TCollapse;
+  First, Absorb: boolean;
   Clear: string;
 begin
-  CX := B.ContentX; CW := B.ContentW;
+  CX := B.ContentX;
+  CW := B.ContentW;
   Y := B.ContentY;
   Pending := Default(TCollapse);
   First := True;
@@ -1132,7 +1312,8 @@ begin
     K := B[I];
     if K.Absolute then
     begin
-      K.StaticX := CX; K.StaticY := Y + GapOf(Pending);
+      K.StaticX := CX;
+      K.StaticY := Y + GapOf(Pending);
       Absolutes.Add(K);
       Continue;
     end;
@@ -1144,18 +1325,18 @@ begin
     Top := Pending;
     if First and Absorb then
       Top := Default(TCollapse)
-    else TopMargins(K, CW, Top);
+    else
+      TopMargins(K, CW, Top);
     { clearance: below the floats it names }
     Clear := '';
     if not K.Anon then Clear := K.Style.Keyword('clear');
-    if (Clear = 'left') or (Clear = 'right') or (Clear = 'both') or (Clear = 'inline-start') or
-      (Clear = 'inline-end') then
+    if (Clear = 'left') or (Clear = 'right') or (Clear = 'both') or (Clear = 'inline-start') or (Clear = 'inline-end') then
     begin
-      ClearY := AFloats.Bottom((Clear = 'left') or (Clear = 'both') or (Clear = 'inline-start'),
-        (Clear = 'right') or (Clear = 'both') or (Clear = 'inline-end'));
+      ClearY := AFloats.Bottom((Clear = 'left') or (Clear = 'both') or (Clear = 'inline-start'), (Clear = 'right') or (Clear = 'both') or (Clear = 'inline-end'));
       if ClearY > Y + GapOf(Top) then
       begin
-        Y := ClearY; Top := Default(TCollapse);
+        Y := ClearY;
+        Top := Default(TCollapse);
         Edges(K, CW);
       end;
     end;
@@ -1172,26 +1353,34 @@ begin
   Result := Y - B.ContentY;
 end;
 
-procedure TFlow.Relative(B: TInkBox; ACBW: Integer);
-var DX, DY: Integer;
+procedure TFlow.Relative(B: TInkBox; ACBW: integer);
+var
+  DX, DY: integer;
 begin
-  if (B.Anon) or (B.Style.Keyword('position') <> 'relative') and
-    (B.Style.Keyword('position') <> 'sticky') then Exit;
-  DX := 0; DY := 0;
+  if (B.Anon) or (B.Style.Keyword('position') <> 'relative') and (B.Style.Keyword('position') <> 'sticky') then Exit;
+  DX := 0;
+  DY := 0;
   if not IsAuto(B.Style, 'left') then DX := Len(B.Style, 'left', ACBW, 0)
   else if not IsAuto(B.Style, 'right') then DX := -Len(B.Style, 'right', ACBW, 0);
   if not IsAuto(B.Style, 'top') then DY := Len(B.Style, 'top', -1, 0)
   else if not IsAuto(B.Style, 'bottom') then DY := -Len(B.Style, 'bottom', -1, 0);
-  if B.Style.Keyword('position') = 'sticky' then begin DX := 0; DY := 0 end;
+  if B.Style.Keyword('position') = 'sticky' then
+  begin
+    DX := 0;
+    DY := 0;
+  end;
   B.Shift(DX, DY);
 end;
 
 { a box at (AX, AY), the top of its border box, in a containing block
   ACBW wide; its own floats in AFloats unless it starts its own context }
-procedure TFlow.LayBox(B: TInkBox; AX, AY, ACBW, ACBH: Integer; AFloats: TFloats;
-  AForceW: Integer; AShrink: Boolean);
-var W, H, Avail, ContentH, SH, IW, IH, AutoL, AutoR, L, R, MinT: Integer; Own: TFloats;
-  Ratio, FW, FH: Double; MarginAutoL, MarginAutoR: Boolean; TA: string;
+procedure TFlow.LayBox(B: TInkBox; AX, AY, ACBW, ACBH: integer; AFloats: TFloats; AForceW: integer; AShrink: boolean);
+var
+  W, H, Avail, ContentH, SH, IW, IH, AutoL, AutoR, L, R, MinT: integer;
+  Own: TFloats;
+  Ratio, FW, FH: double;
+  MarginAutoL, MarginAutoR: boolean;
+  TA: string;
 begin
   B.FWidthsKnown := False;
   Edges(B, ACBW);
@@ -1208,7 +1397,8 @@ begin
     else if W < 0 then
     begin
       if AShrink or B.Floating or B.Absolute then W := ShrinkToFit(B, Avail)
-      else W := Avail;
+      else
+        W := Avail;
     end;
   end;
   if B.Kind = ibkImage then
@@ -1225,14 +1415,21 @@ begin
         ContentLimit(SpecW(B, 'max-width', ACBW), EdgesH(B), True),
         ContentLimit(SpecH(B, 'min-height', ACBH), EdgesV(B), False),
         ContentLimit(SpecH(B, 'max-height', ACBH), EdgesV(B), True), FW, FH);
-      W := Round(FW) + EdgesH(B); H := Round(FH) + EdgesV(B);
+      W := Round(FW) + EdgesH(B);
+      H := Round(FH) + EdgesV(B);
     end
     else
     begin
-      if (W < 0) and (H < 0) then begin W := IW + EdgesH(B); H := IH + EdgesV(B) end
+      if (W < 0) and (H < 0) then
+      begin
+        W := IW + EdgesH(B);
+        H := IH + EdgesV(B);
+      end
       else if (W >= 0) and (H < 0) then
       begin
-        if Ratio > 0 then H := Round((W - EdgesH(B)) / Ratio) + EdgesV(B) else H := EdgesV(B);
+        if Ratio > 0 then H := Round((W - EdgesH(B)) / Ratio) + EdgesV(B)
+        else
+          H := EdgesV(B);
       end
       else if (W < 0) and (H >= 0) then
         W := Round((H - EdgesV(B)) * Ratio) + EdgesH(B);
@@ -1249,30 +1446,39 @@ begin
   begin
     { a percentage is of the containing block; the room is what the
       margins leave }
-    if AForceW >= 0 then W := AForceW else TableWidth(B, Avail, W, ACBW);
+    if AForceW >= 0 then W := AForceW
+    else
+      TableWidth(B, Avail, W, ACBW);
   end
-  else W := ClampW(B, W, ACBW);
+  else
+    W := ClampW(B, W, ACBW);
   { inside the old <center>, a block narrower than its room is centred as
     if its margins were auto, the way WebKit treats -webkit-center }
   if not B.Anon and not MarginAutoL and not MarginAutoR and (B.Parent <> nil) then
   begin
     TA := B.Parent.Style.Keyword('text-align');
-    if TA = '-webkit-center' then begin MarginAutoL := True; MarginAutoR := True end
+    if TA = '-webkit-center' then
+    begin
+      MarginAutoL := True;
+      MarginAutoR := True;
+    end
     else if TA = '-webkit-right' then MarginAutoL := True;
   end;
   { auto margins center a box with a width }
-  if (not B.Anon) and not B.Floating and not B.Absolute and (Avail > W) and
-    (MarginAutoL or MarginAutoR) and (AForceW < 0) then
+  if (not B.Anon) and not B.Floating and not B.Absolute and (Avail > W) and (MarginAutoL or MarginAutoR) and (AForceW < 0) then
   begin
-    AutoL := 0; AutoR := 0;
+    AutoL := 0;
+    AutoR := 0;
     if MarginAutoL and MarginAutoR then
     begin
       AutoL := (ACBW - W - B.Margin.Left - B.Margin.Right) div 2;
       AutoR := AutoL;
     end
     else if MarginAutoL then AutoL := ACBW - W - B.Margin.Left - B.Margin.Right
-    else AutoR := ACBW - W - B.Margin.Left - B.Margin.Right;
-    Inc(B.Margin.Left, Max(0, AutoL)); Inc(B.Margin.Right, Max(0, AutoR));
+    else
+      AutoR := ACBW - W - B.Margin.Left - B.Margin.Right;
+    Inc(B.Margin.Left, Max(0, AutoL));
+    Inc(B.Margin.Right, Max(0, AutoR));
   end;
   B.X := AX + B.Margin.Left;
   B.Y := AY;
@@ -1291,40 +1497,46 @@ begin
     SH := SpecH(B, 'height', ACBH);
     case B.Kind of
       ibkText:
-        begin
-          B.TextX := B.ContentX; B.TextY := B.ContentY; B.TextW := B.ContentW;
-          AFloats.Room(B.ContentY, B.ContentY + 1, B.ContentX, B.ContentX + B.ContentW, L, R);
+      begin
+        B.TextX := B.ContentX;
+        B.TextY := B.ContentY;
+        B.TextW := B.ContentW;
+        AFloats.Room(B.ContentY, B.ContentY + 1, B.ContentX, B.ContentX + B.ContentW, L, R);
           { beside a float the words have the room it leaves; with too
             little room they start below it }
-          MinT := 0;
-          if R - L < B.ContentW then
+        MinT := 0;
+        if R - L < B.ContentW then
+        begin
+          if R - L < Min(B.ContentW, 60) then
           begin
-            if R - L < Min(B.ContentW, 60) then
-            begin
-              MinT := AFloats.NextBottom(B.ContentY) - B.ContentY;
-              AFloats.Room(B.ContentY + MinT, B.ContentY + MinT + 1, B.ContentX,
-                B.ContentX + B.ContentW, L, R);
-            end;
-            B.TextX := L; B.TextW := Max(1, R - L); B.TextY := B.ContentY + MinT;
+            MinT := AFloats.NextBottom(B.ContentY) - B.ContentY;
+            AFloats.Room(B.ContentY + MinT, B.ContentY + MinT + 1, B.ContentX,
+              B.ContentX + B.ContentW, L, R);
           end;
-          ContentH := MinT + Measure.TextHeight(B, B.TextW);
+          B.TextX := L;
+          B.TextW := Max(1, R - L);
+          B.TextY := B.ContentY + MinT;
         end;
+        ContentH := MinT + Measure.TextHeight(B, B.TextW);
+      end;
       ibkFlex: ContentH := LayFlex(B);
       ibkGrid: ContentH := LayGrid(B);
       ibkTable: ContentH := LayTable(B, B.W, ACBW);
       ibkRow:
         ContentH := 0;
-    else
-      ContentH := FlowKids(B, AFloats);
+      else
+        ContentH := FlowKids(B, AFloats);
     end;
     { a context of its own grows to hold its floats }
     if (Own <> nil) and (Length(Own.Rects) > 0) then
       ContentH := Max(ContentH, Own.Bottom(True, True) - B.ContentY);
-    if (SH >= 0) and (B.Kind <> ibkTable) and
-      ((Pos(B.Style.Keyword('overflow-y'), 'auto scroll') = 0) or (B.Anon)) then
+    if (SH >= 0) and (B.Kind <> ibkTable) and ((Pos(B.Style.Keyword('overflow-y'), 'auto scroll') = 0) or (B.Anon)) then
       B.H := ClampH(B, SH, ACBH)
-    else B.H := ClampH(B, ContentH + EdgesV(B), ACBH);
-  finally Own.Free end;
+    else
+      B.H := ClampH(B, ContentH + EdgesV(B), ACBH);
+  finally
+    Own.Free
+  end;
 end;
 
 { ---------------------------------------------------------------- flex }
@@ -1332,24 +1544,36 @@ end;
 type
   TFlexItem = record
     Box: TInkBox;
-    Base, Main, MinMain, MaxMain, Grow, Shrink: Double;
-    Outer: Integer;
-    Order: Integer;
+    Base, Main, MinMain, MaxMain, Grow, Shrink: double;
+    Outer: integer;
+    Order: integer;
   end;
 
-function TFlow.LayFlex(B: TInkBox): Integer;
-var Items: array of TFlexItem; I, J, N, First_, Last_, LineH, Y, CW, Gap, RowGap, Used, X,
-  KMin, KMax, Free_, AutoCount, Cross, CH: Integer; Row, Wrap, Reverse, Definite: Boolean;
-  Basis, Justify, Align, Sp: string; T: TFlexItem; Total, Share, Lead, Between: Double;
-  K: TInkBox; Sum: Double;
+function TFlow.LayFlex(B: TInkBox): integer;
+var
+  Items: array of TFlexItem;
+  I, J, N, First_, Last_, LineH, Y, CW, Gap, RowGap, Used, X, KMin, KMax, Free_, AutoCount, Cross, CH: integer;
+  Row, Wrap, Reverse, Definite: boolean;
+  Basis, Justify, Align, Sp: string;
+  T: TFlexItem;
+  Total, Share, Lead, Between: double;
+  K: TInkBox;
+  Sum: double;
 
   procedure Order_;
-  var A, Z: Integer; Tmp: TFlexItem;
+  var
+    A, Z: integer;
+    Tmp: TFlexItem;
   begin
     for A := 1 to N - 1 do
     begin
-      Tmp := Items[A]; Z := A - 1;
-      while (Z >= 0) and (Items[Z].Order > Tmp.Order) do begin Items[Z + 1] := Items[Z]; Dec(Z) end;
+      Tmp := Items[A];
+      Z := A - 1;
+      while (Z >= 0) and (Items[Z].Order > Tmp.Order) do
+      begin
+        Items[Z + 1] := Items[Z];
+        Dec(Z);
+      end;
       Items[Z + 1] := Tmp;
     end;
   end;
@@ -1357,8 +1581,12 @@ var Items: array of TFlexItem; I, J, N, First_, Last_, LineH, Y, CW, Gap, RowGap
   { the standard's way of sharing out free room: grow or shrink the items
     that may, and an item that hits its minimum or maximum is frozen there
     while the rest share what is left }
-  procedure Resolve(A, Z, AUsed: Integer);
-  var Q, Round_: Integer; Frozen: array of Boolean; Free2, Tot, Want: Double; Growing, Any: Boolean;
+  procedure Resolve(A, Z, AUsed: integer);
+  var
+    Q, Round_: integer;
+    Frozen: array of boolean;
+    Free2, Tot, Want: double;
+    Growing, Any: boolean;
   begin
     SetLength(Frozen, Z - A + 1);
     Growing := CW - AUsed > 0;
@@ -1380,7 +1608,9 @@ var Items: array of TFlexItem; I, J, N, First_, Last_, LineH, Y, CW, Gap, RowGap
         else
         begin
           Free2 := Free2 - Items[Q].Base;
-          if Growing then Tot := Tot + Items[Q].Grow else Tot := Tot + Items[Q].Shrink * Items[Q].Base;
+          if Growing then Tot := Tot + Items[Q].Grow
+          else
+            Tot := Tot + Items[Q].Shrink * Items[Q].Base;
         end;
       end;
       if (Tot <= 0) or (Growing and (Free2 <= 0)) or (not Growing and (Free2 >= 0)) then Break;
@@ -1389,9 +1619,20 @@ var Items: array of TFlexItem; I, J, N, First_, Last_, LineH, Y, CW, Gap, RowGap
         if not Frozen[Q - A] then
         begin
           if Growing then Want := Items[Q].Base + Free2 * Items[Q].Grow / Tot
-          else Want := Items[Q].Base + Free2 * Items[Q].Shrink * Items[Q].Base / Tot;
-          if Want < Items[Q].MinMain then begin Want := Items[Q].MinMain; Frozen[Q - A] := True; Any := True end
-          else if Want > Items[Q].MaxMain then begin Want := Items[Q].MaxMain; Frozen[Q - A] := True; Any := True end;
+          else
+            Want := Items[Q].Base + Free2 * Items[Q].Shrink * Items[Q].Base / Tot;
+          if Want < Items[Q].MinMain then
+          begin
+            Want := Items[Q].MinMain;
+            Frozen[Q - A] := True;
+            Any := True;
+          end
+          else if Want > Items[Q].MaxMain then
+          begin
+            Want := Items[Q].MaxMain;
+            Frozen[Q - A] := True;
+            Any := True;
+          end;
           Items[Q].Main := Want;
         end;
       if not Any then Break;
@@ -1416,13 +1657,15 @@ begin
   Gap := Len(B.Style, 'column-gap', CW, 0);
   RowGap := Len(B.Style, 'row-gap', CW, 0);
   Justify := B.Style.Keyword('justify-content');
-  Items := nil; N := 0;
+  Items := nil;
+  N := 0;
   for I := 0 to B.Count - 1 do
   begin
     K := B[I];
     if K.Absolute then
     begin
-      K.StaticX := B.ContentX; K.StaticY := B.ContentY;
+      K.StaticX := B.ContentX;
+      K.StaticY := B.ContentY;
       Absolutes.Add(K);
       Continue;
     end;
@@ -1437,7 +1680,9 @@ begin
   if Reverse then
     for I := 0 to N div 2 - 1 do
     begin
-      T := Items[I]; Items[I] := Items[N - 1 - I]; Items[N - 1 - I] := T;
+      T := Items[I];
+      Items[I] := Items[N - 1 - I];
+      Items[N - 1 - I] := T;
     end;
   if not Row then
   begin
@@ -1458,7 +1703,9 @@ begin
         if (Align = 'center') or (Align = 'end') or (Align = 'flex-end') then
         begin
           Free_ := CW - K.W - K.Margin.Left - K.Margin.Right;
-          if Align = 'center' then K.Shift(Free_ div 2, 0) else K.Shift(Free_, 0);
+          if Align = 'center' then K.Shift(Free_ div 2, 0)
+          else
+            K.Shift(Free_, 0);
         end;
       end;
       Relative(K, CW);
@@ -1486,14 +1733,16 @@ begin
             if not K.Anon then
             begin
               Share := Free_ * StrToFloatDef(K.Style.Keyword('flex-grow'), 0) / Sum;
-              Inc(K.H, Round(Share)); Lead := Lead + Share;
+              Inc(K.H, Round(Share));
+              Lead := Lead + Share;
             end;
           end;
         end
         else if (Justify = 'center') or (Justify = 'end') or (Justify = 'flex-end') then
           for I := 0 to N - 1 do
             if Justify = 'center' then Items[I].Box.Shift(0, Free_ div 2)
-            else Items[I].Box.Shift(0, Free_);
+            else
+              Items[I].Box.Shift(0, Free_);
       end;
     end;
     Exit;
@@ -1522,11 +1771,13 @@ begin
         unless it scrolls or hides what does not fit }
       if (not K.Anon) and (Pos(K.Style.Keyword('overflow-x'), 'visible clip') > 0) then
         Items[I].MinMain := Min(KMin, Items[I].Base)
-      else Items[I].MinMain := EdgesH(K);
+      else
+        Items[I].MinMain := EdgesH(K);
     end;
     Items[I].MaxMain := SpecW(K, 'max-width', CW);
     if Items[I].MaxMain < 0 then Items[I].MaxMain := MaxInt;
-    Items[I].Grow := 0; Items[I].Shrink := 1;
+    Items[I].Grow := 0;
+    Items[I].Shrink := 1;
     if not K.Anon then
     begin
       Items[I].Grow := StrToFloatDef(K.Style.Keyword('flex-grow'), 0);
@@ -1540,15 +1791,18 @@ begin
   while First_ < N do
   begin
     { a line: as many as fit, or all of them when it does not wrap }
-    Last_ := First_; Used := Items[First_].Outer;
+    Last_ := First_;
+    Used := Items[First_].Outer;
     if Wrap then
       while (Last_ + 1 < N) and (Used + Gap + Items[Last_ + 1].Outer <= CW) do
       begin
-        Inc(Last_); Inc(Used, Gap + Items[Last_].Outer);
+        Inc(Last_);
+        Inc(Used, Gap + Items[Last_].Outer);
       end
     else
     begin
-      Last_ := N - 1; Used := 0;
+      Last_ := N - 1;
+      Used := 0;
       for I := First_ to Last_ do
       begin
         Inc(Used, Items[I].Outer);
@@ -1557,7 +1811,8 @@ begin
     end;
     Resolve(First_, Last_, Used);
     { the room still free after growing, and the auto margins that take it }
-    Used := 0; AutoCount := 0;
+    Used := 0;
+    AutoCount := 0;
     for I := First_ to Last_ do
     begin
       K := Items[I].Box;
@@ -1570,7 +1825,8 @@ begin
       end;
     end;
     Free_ := Max(0, CW - Used);
-    Lead := 0; Between := 0;
+    Lead := 0;
+    Between := 0;
     if (AutoCount = 0) and (Free_ > 0) then
     begin
       Sp := Justify;
@@ -1578,8 +1834,16 @@ begin
       if (Sp = 'center') then Lead := Free_ / 2
       else if (Sp = 'end') or (Sp = 'flex-end') or (Sp = 'right') then Lead := Free_
       else if (Sp = 'space-between') and (J > 1) then Between := Free_ / (J - 1)
-      else if Sp = 'space-around' then begin Between := Free_ / J; Lead := Between / 2 end
-      else if Sp = 'space-evenly' then begin Between := Free_ / (J + 1); Lead := Between end;
+      else if Sp = 'space-around' then
+      begin
+        Between := Free_ / J;
+        Lead := Between / 2;
+      end
+      else if Sp = 'space-evenly' then
+      begin
+        Between := Free_ / (J + 1);
+        Lead := Between;
+      end;
     end;
     { each item at its width, and the line as tall as the tallest }
     LineH := 0;
@@ -1609,7 +1873,7 @@ begin
         begin
           CH := K.H;
           K.H := ClampH(K, LineH - K.Margin.Top - K.Margin.Bottom, -1);
-          if (K.Kind = ibkText) and (K.H > CH) then ;
+          if (K.Kind = ibkText) and (K.H > CH) then;
         end
         else if Align = 'center' then K.Shift(0, Cross div 2)
         else if (Align = 'end') or (Align = 'flex-end') or (Align = 'self-end') then K.Shift(0, Cross);
@@ -1627,37 +1891,42 @@ end;
 
 type
   TTrackKind = (tkFixed, tkFr, tkAuto);
+
   TTrack = record
     Kind: TTrackKind;
-    Size, Fr, MinSize: Double;
+    Size, Fr, MinSize: double;
     { minmax(min, length): starts at its minimum and grows toward Size
       with what the other tracks' minimums leave }
-    Grows: Boolean;
+    Grows: boolean;
     { auto and minmax tracks: grown to their content }
-    Used: Double;
+    Used: double;
   end;
   TTracks = array of TTrack;
 
   TGridItem = record
     Box: TInkBox;
-    Row, Col, RowSpan, ColSpan: Integer;
+    Row, Col, RowSpan, ColSpan: integer;
   end;
 
   TArea = record
     Name: string;
-    Row1, Col1, Row2, Col2: Integer;
+    Row1, Col1, Row2, Col2: integer;
   end;
 
 { the words of a track list, brackets kept whole: "repeat(3, 1fr)" is one }
 function TrackWords(const S: string): TStringArray;
-var P, Start, Depth, N: Integer;
+var
+  P, Start, Depth, N: integer;
 begin
-  Result := nil; N := 0; P := 1;
+  Result := nil;
+  N := 0;
+  P := 1;
   while P <= Length(S) do
   begin
     while (P <= Length(S)) and (S[P] in [' ', #9, #10, #13]) do Inc(P);
     if P > Length(S) then Break;
-    Start := P; Depth := 0;
+    Start := P;
+    Depth := 0;
     if S[P] = '[' then
     begin
       { line names are only names }
@@ -1667,22 +1936,28 @@ begin
     end;
     while (P <= Length(S)) and ((Depth > 0) or not (S[P] in [' ', #9, #10, #13])) do
     begin
-      if S[P] = '(' then Inc(Depth) else if S[P] = ')' then Dec(Depth);
+      if S[P] = '(' then Inc(Depth)
+      else if S[P] = ')' then Dec(Depth);
       Inc(P);
     end;
-    SetLength(Result, N + 1); Result[N] := Copy(S, Start, P - Start); Inc(N);
+    SetLength(Result, N + 1);
+    Result[N] := Copy(S, Start, P - Start);
+    Inc(N);
   end;
 end;
 
-function ParseTrack(S: TInkStyle; const W: string; ACW: Integer): TTrack;
-var L, A, B_: string; K: Integer;
+function ParseTrack(S: TInkStyle; const W: string; ACW: integer): TTrack;
+var
+  L, A, B_: string;
+  K: integer;
 begin
   Result := Default(TTrack);
   L := LowerCase(Trim(W));
   if Copy(L, 1, 7) = 'minmax(' then
   begin
     K := Pos(',', L);
-    A := Trim(Copy(L, 8, K - 8)); B_ := Trim(Copy(L, K + 1, Length(L) - K - 1));
+    A := Trim(Copy(L, 8, K - 8));
+    B_ := Trim(Copy(L, K + 1, Length(L) - K - 1));
     Result := ParseTrack(S, B_, ACW);
     if (A <> 'auto') and (A <> 'min-content') and (A <> 'max-content') then
       Result.MinSize := Max(0, S.Length(A, ACW, 0));
@@ -1693,19 +1968,23 @@ begin
     end;
     Exit;
   end;
-  if Copy(L, 1, 12) = 'fit-content(' then begin Result.Kind := tkAuto; Exit end;
+  if Copy(L, 1, 12) = 'fit-content(' then
+  begin
+    Result.Kind := tkAuto;
+    Exit;
+  end;
   if (L <> '') and (L[Length(L)] = 'r') and (Copy(L, Length(L) - 1, 2) = 'fr') then
   begin
     Result.Kind := tkFr;
     Result.Fr := StrToFloatDef(Copy(L, 1, Length(L) - 2), 1, DefaultFormatSettings);
     if Pos('.', L) > 0 then
-      Result.Fr := StrToFloatDef(StringReplace(Copy(L, 1, Length(L) - 2), '.',
-        DefaultFormatSettings.DecimalSeparator, []), 1);
+      Result.Fr := StrToFloatDef(StringReplace(Copy(L, 1, Length(L) - 2), '.', DefaultFormatSettings.DecimalSeparator, []), 1);
     Exit;
   end;
   if (L = 'auto') or (L = 'min-content') or (L = 'max-content') then
   begin
-    Result.Kind := tkAuto; Exit;
+    Result.Kind := tkAuto;
+    Exit;
   end;
   Result.Kind := tkFixed;
   Result.Size := Max(0, S.Length(L, ACW, 0));
@@ -1713,18 +1992,27 @@ end;
 
 { grid-template-columns as tracks, repeat() unrolled - auto-fill making as
   many as fit }
-function ParseTracks(S: TInkStyle; const AProp: string; ACW, AGap, AItems: Integer): TTracks;
-var Words, Inner: TStringArray; I, J, K, N, Times: Integer; L, Arg, Head: string;
-  T: TTrack; Each: Double; Fit: Boolean;
+function ParseTracks(S: TInkStyle; const AProp: string; ACW, AGap, AItems: integer): TTracks;
+var
+  Words, Inner: TStringArray;
+  I, J, K, N, Times: integer;
+  L, Arg, Head: string;
+  T: TTrack;
+  Each: double;
+  Fit: boolean;
+
   procedure Push(const AT: TTrack);
   begin
-    SetLength(Result, N + 1); Result[N] := AT; Inc(N);
+    SetLength(Result, N + 1);
+    Result[N] := AT;
+    Inc(N);
   end;
+
 begin
-  Result := nil; N := 0;
+  Result := nil;
+  N := 0;
   L := S.Value(AProp);
-  if (LowerCase(Trim(L)) = 'none') or (Trim(L) = '') or (Pos('subgrid', LowerCase(L)) > 0) or
-    (Pos('masonry', LowerCase(L)) > 0) then Exit;
+  if (LowerCase(Trim(L)) = 'none') or (Trim(L) = '') or (Pos('subgrid', LowerCase(L)) > 0) or (Pos('masonry', LowerCase(L)) > 0) then Exit;
   Words := TrackWords(L);
   for I := 0 to High(Words) do
   begin
@@ -1741,7 +2029,9 @@ begin
         for J := 0 to High(Inner) do
         begin
           T := ParseTrack(S, Inner[J], ACW);
-          if T.Kind = tkFixed then Each := Each + T.Size else Each := Each + Max(T.MinSize, 1);
+          if T.Kind = tkFixed then Each := Each + T.Size
+          else
+            Each := Each + Max(T.MinSize, 1);
         end;
         Each := Each + AGap * Length(Inner);
         Times := Max(1, Trunc((ACW + AGap) / Max(1, Each)));
@@ -1749,7 +2039,8 @@ begin
         { auto-fit lets the empty ones go, so the items stretch }
         if Fit and (AItems > 0) then Times := Max(1, Min(Times, AItems));
       end
-      else Times := Max(1, StrToIntDef(Head, 1));
+      else
+        Times := Max(1, StrToIntDef(Head, 1));
       for K := 1 to Times do
         for J := 0 to High(Inner) do
         begin
@@ -1758,15 +2049,23 @@ begin
           Push(T);
         end;
     end
-    else Push(ParseTrack(S, Words[I], ACW));
+    else
+      Push(ParseTrack(S, Words[I], ACW));
   end;
 end;
 
-procedure ParseAreas(S: TInkStyle; out AAreas: array of TArea; out ACount, ARows, ACols: Integer);
-var V: string; Rows: TStringList; P, Q, R, C, I: Integer; Cells: TStringArray; Found: Boolean;
+procedure ParseAreas(S: TInkStyle; out AAreas: array of TArea; out ACount, ARows, ACols: integer);
+var
+  V: string;
+  Rows: TStringList;
+  P, Q, R, C, I: integer;
+  Cells: TStringArray;
+  Found: boolean;
   Tmp: array of TArea;
 begin
-  ACount := 0; ARows := 0; ACols := 0;
+  ACount := 0;
+  ARows := 0;
+  ACols := 0;
   V := S.Value('grid-template-areas');
   if (V = '') or (LowerCase(Trim(V)) = 'none') then Exit;
   Rows := TStringList.Create;
@@ -1796,59 +2095,98 @@ begin
         for I := 0 to High(Tmp) do
           if Tmp[I].Name = Cells[C] then
           begin
-            Tmp[I].Row2 := Max(Tmp[I].Row2, R + 2); Tmp[I].Col2 := Max(Tmp[I].Col2, C + 2);
-            Tmp[I].Row1 := Min(Tmp[I].Row1, R + 1); Tmp[I].Col1 := Min(Tmp[I].Col1, C + 1);
+            Tmp[I].Row2 := Max(Tmp[I].Row2, R + 2);
+            Tmp[I].Col2 := Max(Tmp[I].Col2, C + 2);
+            Tmp[I].Row1 := Min(Tmp[I].Row1, R + 1);
+            Tmp[I].Col1 := Min(Tmp[I].Col1, C + 1);
             Found := True;
           end;
         if not Found then
         begin
           SetLength(Tmp, Length(Tmp) + 1);
           Tmp[High(Tmp)].Name := Cells[C];
-          Tmp[High(Tmp)].Row1 := R + 1; Tmp[High(Tmp)].Col1 := C + 1;
-          Tmp[High(Tmp)].Row2 := R + 2; Tmp[High(Tmp)].Col2 := C + 2;
+          Tmp[High(Tmp)].Row1 := R + 1;
+          Tmp[High(Tmp)].Col1 := C + 1;
+          Tmp[High(Tmp)].Row2 := R + 2;
+          Tmp[High(Tmp)].Col2 := C + 2;
         end;
       end;
     end;
     for I := 0 to Min(High(Tmp), High(AAreas)) do AAreas[I] := Tmp[I];
     ACount := Min(Length(Tmp), Length(AAreas));
-  finally Rows.Free end;
+  finally
+    Rows.Free
+  end;
 end;
 
-function TFlow.LayGrid(B: TInkBox): Integer;
-var Cols, Rows: TTracks; Items: array of TGridItem; I, J, K, N, CW, CGap, RGap, NCols, NRows, R, C,
-  Need, KMin, KMax, X, Y, AreaW, AreaH, AreaCount, ARows, ACols: Integer;
-  Taken: array of array of Boolean; Free_, FrSum, Fixed, Span, Grow, Spare: Double;
-  ColX, RowY: array of Integer; Areas: array[0..63] of TArea; S: TInkStyle; Placed: Boolean;
-  Align, Justify, V: string; Box: TInkBox; Dense, ColumnFlow: Boolean;
+function TFlow.LayGrid(B: TInkBox): integer;
+var
+  Cols, Rows: TTracks;
+  Items: array of TGridItem;
+  I, J, K, N, CW, CGap, RGap, NCols, NRows, R, C, Need, KMin, KMax, X, Y, AreaW, AreaH, AreaCount, ARows, ACols: integer;
+  Taken: array of array of boolean;
+  Free_, FrSum, Fixed, Span, Grow, Spare: double;
+  ColX, RowY: array of integer;
+  Areas: array[0..63] of TArea;
+  S: TInkStyle;
+  Placed: boolean;
+  Align, Justify, V: string;
+  Box: TInkBox;
+  Dense, ColumnFlow: boolean;
 
-  { a line or span from grid-row-start / -end and the like }
-  procedure Line(const AStart, AEnd: string; ACount: Integer; out APos, ASpan: Integer; ARow: Boolean);
-  var A, Z: string; I1, I2, A_: Integer;
-    function Num(const T: string; out V: Integer): Boolean;
+{ a line or span from grid-row-start / -end and the like }
+  procedure Line(const AStart, AEnd: string; ACount: integer; out APos, ASpan: integer; ARow: boolean);
+  var
+    A, Z: string;
+    I1, I2, A_: integer;
+
+    function Num(const T: string; out V: integer): boolean;
     begin
       Result := TryStrToInt(T, V);
       if Result and (V < 0) then V := ACount + 2 + V;
     end;
-    function AreaLine(const T: string; AStartSide: Boolean; out V: Integer): Boolean;
-    var Q: Integer; Nm: string;
+
+    function AreaLine(const T: string; AStartSide: boolean; out V: integer): boolean;
+    var
+      Q: integer;
+      Nm: string;
     begin
-      Result := False; Nm := T;
+      Result := False;
+      Nm := T;
       if Copy(Nm, Length(Nm) - 5, 6) = '-start' then Nm := Copy(Nm, 1, Length(Nm) - 6)
-      else if Copy(Nm, Length(Nm) - 3, 4) = '-end' then begin Nm := Copy(Nm, 1, Length(Nm) - 4); AStartSide := False end;
+      else if Copy(Nm, Length(Nm) - 3, 4) = '-end' then
+      begin
+        Nm := Copy(Nm, 1, Length(Nm) - 4);
+        AStartSide := False;
+      end;
       for Q := 0 to AreaCount - 1 do
         if Areas[Q].Name = Nm then
         begin
-          if ARow then begin if AStartSide then V := Areas[Q].Row1 else V := Areas[Q].Row2 end
-          else begin if AStartSide then V := Areas[Q].Col1 else V := Areas[Q].Col2 end;
+          if ARow then
+          begin
+            if AStartSide then V := Areas[Q].Row1
+            else
+              V := Areas[Q].Row2;
+          end
+          else
+          begin
+            if AStartSide then V := Areas[Q].Col1
+            else
+              V := Areas[Q].Col2;
+          end;
           Exit(True);
         end;
     end;
+
   begin
-    A := LowerCase(Trim(AStart)); Z := LowerCase(Trim(AEnd));
-    APos := 0; ASpan := 1;
+    A := LowerCase(Trim(AStart));
+    Z := LowerCase(Trim(AEnd));
+    APos := 0;
+    ASpan := 1;
     if Copy(A, 1, 5) = 'span ' then
     begin
-      ASpan := Max(1, StrToIntDef(Trim(Copy(A, 6, MaxInt)), 1)); A := 'auto';
+      ASpan := Max(1, StrToIntDef(Trim(Copy(A, 6, MaxInt)), 1));
+      A := 'auto';
     end;
     if Num(A, I1) then APos := I1
     else if (A <> 'auto') and (A <> '') and AreaLine(A, True, I1) then APos := I1;
@@ -1856,7 +2194,11 @@ var Cols, Rows: TTracks; Items: array of TGridItem; I, J, K, N, CW, CGap, RGap, 
     else if Num(Z, I2) then
     begin
       if APos > 0 then ASpan := Max(1, I2 - APos)
-      else begin ASpan := 1; APos := Max(1, I2 - 1) end;
+      else
+      begin
+        ASpan := 1;
+        APos := Max(1, I2 - 1);
+      end;
     end
     else if (Z <> 'auto') and (Z <> '') and AreaLine(Z, False, I2) then
     begin
@@ -1866,8 +2208,9 @@ var Cols, Rows: TTracks; Items: array of TGridItem; I, J, K, N, CW, CGap, RGap, 
       ASpan := Max(1, I2 - APos);
   end;
 
-  function IsFree(AR, AC, ARS, ACS: Integer): Boolean;
-  var R2, C2: Integer;
+  function IsFree(AR, AC, ARS, ACS: integer): boolean;
+  var
+    R2, C2: integer;
   begin
     if AC + ACS - 1 > NCols then Exit(False);
     for R2 := AR to AR + ARS - 1 do
@@ -1876,8 +2219,9 @@ var Cols, Rows: TTracks; Items: array of TGridItem; I, J, K, N, CW, CGap, RGap, 
     Result := True;
   end;
 
-  procedure Take(AR, AC, ARS, ACS: Integer);
-  var R2, C2: Integer;
+  procedure Take(AR, AC, ARS, ACS: integer);
+  var
+    R2, C2: integer;
   begin
     while High(Taken) < AR + ARS do
     begin
@@ -1893,17 +2237,20 @@ begin
   CW := B.ContentW;
   CGap := Len(S, 'column-gap', CW, 0);
   RGap := Len(S, 'row-gap', CW, 0);
-  Items := nil; N := 0;
+  Items := nil;
+  N := 0;
   for I := 0 to B.Count - 1 do
   begin
     if B[I].Absolute then
     begin
-      B[I].StaticX := B.ContentX; B[I].StaticY := B.ContentY;
+      B[I].StaticX := B.ContentX;
+      B[I].StaticY := B.ContentY;
       Absolutes.Add(B[I]);
       Continue;
     end;
     SetLength(Items, N + 1);
-    Items[N].Box := B[I]; Inc(N);
+    Items[N].Box := B[I];
+    Inc(N);
   end;
   Cols := ParseTracks(S, 'grid-template-columns', CW, CGap, N);
   Rows := ParseTracks(S, 'grid-template-rows', -1, RGap, 0);
@@ -1918,8 +2265,7 @@ begin
     if not Box.Anon then
     begin
       V := Box.Style.Keyword('grid-row-start');
-      if (AreaCount > 0) and (V <> 'auto') and (Box.Style.Keyword('grid-column-start') = 'auto') and
-        (Box.Style.Keyword('grid-row-end') = 'auto') then
+      if (AreaCount > 0) and (V <> 'auto') and (Box.Style.Keyword('grid-column-start') = 'auto') and (Box.Style.Keyword('grid-row-end') = 'auto') then
       begin
         { grid-area: name sets all four to the name }
         Line(V, V + '-end', Max(Length(Rows), ARows), Items[I].Row, Items[I].RowSpan, True);
@@ -1934,7 +2280,10 @@ begin
     end
     else
     begin
-      Items[I].Row := 0; Items[I].Col := 0; Items[I].RowSpan := 1; Items[I].ColSpan := 1;
+      Items[I].Row := 0;
+      Items[I].Col := 0;
+      Items[I].RowSpan := 1;
+      Items[I].ColSpan := 1;
     end;
     if Items[I].Col > 0 then NCols := Max(NCols, Items[I].Col + Items[I].ColSpan - 1);
     NCols := Max(NCols, Items[I].ColSpan);
@@ -1949,11 +2298,16 @@ begin
   for I := 0 to N - 1 do
     if (Items[I].Row > 0) and (Items[I].Col > 0) then
       Take(Items[I].Row, Items[I].Col, Items[I].RowSpan, Items[I].ColSpan);
-  R := 1; C := 1;
+  R := 1;
+  C := 1;
   for I := 0 to N - 1 do
   begin
     if (Items[I].Row > 0) and (Items[I].Col > 0) then Continue;
-    if Dense then begin R := 1; C := 1 end;
+    if Dense then
+    begin
+      R := 1;
+      C := 1;
+    end;
     Placed := False;
     if Items[I].Row > 0 then
     begin
@@ -1976,18 +2330,27 @@ begin
       repeat
         if IsFree(R, C, Items[I].RowSpan, Items[I].ColSpan) then Break;
         Inc(C);
-        if C + Items[I].ColSpan - 1 > NCols then begin C := 1; Inc(R) end;
+        if C + Items[I].ColSpan - 1 > NCols then
+        begin
+          C := 1;
+          Inc(R);
+        end;
       until False;
-      Items[I].Row := R; Items[I].Col := C;
+      Items[I].Row := R;
+      Items[I].Col := C;
     end;
     Take(Items[I].Row, Items[I].Col, Items[I].RowSpan, Items[I].ColSpan);
     if not Placed then
     begin
       Inc(C, Items[I].ColSpan);
-      if C > NCols then begin C := 1; Inc(R) end;
+      if C > NCols then
+      begin
+        C := 1;
+        Inc(R);
+      end;
     end;
   end;
-  if ColumnFlow then ;
+  if ColumnFlow then;
   NRows := Max(Length(Rows), ARows);
   for I := 0 to N - 1 do NRows := Max(NRows, Items[I].Row + Items[I].RowSpan - 1);
   while Length(Rows) < NRows do
@@ -1999,7 +2362,8 @@ begin
     content, and what is left shared out by fr }
   for J := 0 to NCols - 1 do
     if Cols[J].Grows then Cols[J].Used := Cols[J].MinSize
-    else Cols[J].Used := Max(Cols[J].MinSize, Cols[J].Size);
+    else
+      Cols[J].Used := Max(Cols[J].MinSize, Cols[J].Size);
   for I := 0 to N - 1 do
     if Items[I].ColSpan = 1 then
     begin
@@ -2011,10 +2375,12 @@ begin
         Cols[J].Used := Max(Cols[J].Used, KMax + Items[I].Box.Margin.Left + Items[I].Box.Margin.Right);
       end;
     end;
-  Fixed := CGap * (NCols - 1); FrSum := 0;
+  Fixed := CGap * (NCols - 1);
+  FrSum := 0;
   for J := 0 to NCols - 1 do
     if Cols[J].Kind = tkFr then FrSum := FrSum + Cols[J].Fr
-    else Fixed := Fixed + Cols[J].Used;
+    else
+      Fixed := Fixed + Cols[J].Used;
   Free_ := CW - Fixed;
   { what the minimums leave goes first to the tracks that may grow, evenly,
     each up to its limit; fr tracks share what is left after that }
@@ -2031,7 +2397,8 @@ begin
       begin
         Span := Min(Grow, Cols[J].Size - Cols[J].Used);
         Cols[J].Used := Cols[J].Used + Span;
-        Spare := Spare - Span; Free_ := Free_ - Span;
+        Spare := Spare - Span;
+        Free_ := Free_ - Span;
       end;
   end;
   if FrSum > 0 then
@@ -2051,7 +2418,8 @@ begin
   else if Free_ < 0 then
   begin
     { too wide: the auto columns give way first }
-    Need := -Round(Free_); Grow := 0;
+    Need := -Round(Free_);
+    Grow := 0;
     for J := 0 to NCols - 1 do if Cols[J].Kind = tkAuto then Grow := Grow + Cols[J].Used;
     if Grow > 0 then
       for J := 0 to NCols - 1 do
@@ -2079,12 +2447,13 @@ begin
       if (Justify = 'center') or (Justify = 'end') or (Justify = 'right') then
       begin
         K := AreaW - Box.W - Box.Margin.Left - Box.Margin.Right;
-        if Justify = 'center' then Box.Shift(K div 2, 0) else Box.Shift(K, 0);
+        if Justify = 'center' then Box.Shift(K div 2, 0)
+        else
+          Box.Shift(K, 0);
       end;
     end;
     if (Items[I].RowSpan = 1) and (Rows[Items[I].Row - 1].Kind <> tkFixed) then
-      Rows[Items[I].Row - 1].Used := Max(Rows[Items[I].Row - 1].Used,
-        Box.H + Box.Margin.Top + Box.Margin.Bottom);
+      Rows[Items[I].Row - 1].Used := Max(Rows[Items[I].Row - 1].Used, Box.H + Box.Margin.Top + Box.Margin.Bottom);
   end;
   { an item across several rows makes the last of them tall enough }
   for I := 0 to N - 1 do
@@ -2122,7 +2491,8 @@ begin
   end;
   Result := Max(0, RowY[NRows] - RGap - B.ContentY);
   if NRows = 0 then Result := 0;
-  X := 0; if X <> 0 then ;
+  X := 0;
+  if X <> 0 then;
 end;
 
 { --------------------------------------------------------------- tables }
@@ -2130,20 +2500,21 @@ end;
 type
   TCellAt = record
     Box: TInkBox;
-    Row, Col: Integer;
+    Row, Col: integer;
   end;
 
 { the rows of a table, through its row groups, and the groups themselves }
 procedure TableRows(B: TInkBox; ARows, AGroups, ACaptions: TFPList);
-var I: Integer; K: TInkBox;
+var
+  I: integer;
+  K: TInkBox;
 begin
   for I := 0 to B.Count - 1 do
   begin
     K := B[I];
     if K.Kind = ibkRow then ARows.Add(K)
     else if (not K.Anon) and (K.Style.Keyword('display') = 'table-caption') then ACaptions.Add(K)
-    else if (not K.Anon) and (Pos('table-', K.Style.Keyword('display')) = 1) and
-      (Pos('group', K.Style.Keyword('display')) > 0) then
+    else if (not K.Anon) and (Pos('table-', K.Style.Keyword('display')) = 1) and (Pos('group', K.Style.Keyword('display')) > 0) then
     begin
       if Pos('column', K.Style.Keyword('display')) = 0 then
       begin
@@ -2157,35 +2528,49 @@ begin
   end;
 end;
 
-procedure Spacing(B: TInkBox; out AH, AV: Integer);
-var W: TStringArray; V: string;
+procedure Spacing(B: TInkBox; out AH, AV: integer);
+var
+  W: TStringArray;
+  V: string;
 begin
-  AH := 0; AV := 0;
+  AH := 0;
+  AV := 0;
   if B.Style.Keyword('border-collapse') = 'collapse' then Exit;
   V := B.Style.Keyword('border-spacing');
   W := V.Split([' '], TStringSplitOptions.ExcludeEmpty);
   if Length(W) = 0 then Exit;
   AH := Round(B.Style.Length(W[0], 0, 0));
-  if Length(W) > 1 then AV := Round(B.Style.Length(W[1], 0, 0)) else AV := AH;
+  if Length(W) > 1 then AV := Round(B.Style.Length(W[1], 0, 0))
+  else
+    AV := AH;
 end;
 
 type
   TTableGrid = record
     Cells: array of TCellAt;
-    NRows, NCols: Integer;
+    NRows, NCols: integer;
   end;
 
 procedure GridOf(ARows: TFPList; out G: TTableGrid);
-var R, I, C, K, N, RS, CS, Z: Integer; Row, Cell: TInkBox; Taken: array of array of Boolean;
-  procedure Grow(ARow, ACol: Integer);
-  var Q: Integer;
+var
+  R, I, C, K, N, RS, CS, Z: integer;
+  Row, Cell: TInkBox;
+  Taken: array of array of boolean;
+
+  procedure Grow(ARow, ACol: integer);
+  var
+    Q: integer;
   begin
     while Length(Taken) <= ARow do SetLength(Taken, Length(Taken) + 1);
     for Q := 0 to High(Taken) do
       if Length(Taken[Q]) <= ACol then SetLength(Taken[Q], ACol + 1);
   end;
+
 begin
-  G.Cells := nil; G.NRows := ARows.Count; G.NCols := 0; N := 0;
+  G.Cells := nil;
+  G.NRows := ARows.Count;
+  G.NCols := 0;
+  N := 0;
   Taken := nil;
   for R := 0 to ARows.Count - 1 do
   begin
@@ -2196,8 +2581,13 @@ begin
       Cell := Row[I];
       if Row.Kind = ibkCell then Cell := Row;
       Grow(R, C);
-      while (C < Length(Taken[R])) and Taken[R][C] do begin Inc(C); Grow(R, C) end;
-      RS := Min(Cell.RowSpan, ARows.Count - R); CS := Cell.ColSpan;
+      while (C < Length(Taken[R])) and Taken[R][C] do
+      begin
+        Inc(C);
+        Grow(R, C);
+      end;
+      RS := Min(Cell.RowSpan, ARows.Count - R);
+      CS := Cell.ColSpan;
       if RS < 1 then RS := 1;
       for K := R to R + RS - 1 do
         for Z := C to C + CS - 1 do
@@ -2206,7 +2596,10 @@ begin
           Taken[K][Z] := True;
         end;
       SetLength(G.Cells, N + 1);
-      G.Cells[N].Box := Cell; G.Cells[N].Row := R; G.Cells[N].Col := C; Inc(N);
+      G.Cells[N].Box := Cell;
+      G.Cells[N].Row := R;
+      G.Cells[N].Col := C;
+      Inc(N);
       Cell.RowSpan := RS;
       Inc(C, CS);
       G.NCols := Max(G.NCols, C);
@@ -2216,13 +2609,18 @@ begin
 end;
 
 { the columns' narrowest and widest, from the cells over them }
-procedure ColumnWidths(F: TFlow; const G: TTableGrid; ACBW: Integer;
-  var AMin, AMax: array of Integer; var APercent: array of Double; var AFixed: array of Boolean);
-var I, J, KMin, KMax, SumMin, SumMax, CS, Spec: Integer; Cell: TInkBox; P: string;
+procedure ColumnWidths(F: TFlow; const G: TTableGrid; ACBW: integer; var AMin, AMax: array of integer; var APercent: array of double; var AFixed: array of boolean);
+var
+  I, J, KMin, KMax, SumMin, SumMax, CS, Spec: integer;
+  Cell: TInkBox;
+  P: string;
 begin
   for J := 0 to G.NCols - 1 do
   begin
-    AMin[J] := 0; AMax[J] := 0; APercent[J] := 0; AFixed[J] := False;
+    AMin[J] := 0;
+    AMax[J] := 0;
+    APercent[J] := 0;
+    AFixed[J] := False;
   end;
   { single cells first, then the spanning ones share out what they need }
   for CS := 1 to 2 do
@@ -2238,15 +2636,22 @@ begin
       begin
         J := G.Cells[I].Col;
         Spec := SpecW(Cell, 'width', -1);
-        if Spec >= 0 then begin KMax := Max(KMin, Spec); AFixed[J] := True end;
-        AMin[J] := Max(AMin[J], KMin); AMax[J] := Max(AMax[J], KMax);
+        if Spec >= 0 then
+        begin
+          KMax := Max(KMin, Spec);
+          AFixed[J] := True;
+        end;
+        AMin[J] := Max(AMin[J], KMin);
+        AMax[J] := Max(AMax[J], KMax);
       end
       else
       begin
-        SumMin := 0; SumMax := 0;
+        SumMin := 0;
+        SumMax := 0;
         for J := G.Cells[I].Col to Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - 1 do
         begin
-          Inc(SumMin, AMin[J]); Inc(SumMax, AMax[J]);
+          Inc(SumMin, AMin[J]);
+          Inc(SumMax, AMax[J]);
         end;
         if KMin > SumMin then
           for J := G.Cells[I].Col to Min(G.NCols, G.Cells[I].Col + Cell.ColSpan) - 1 do
@@ -2257,54 +2662,91 @@ begin
       end;
     end;
   for J := 0 to G.NCols - 1 do AMax[J] := Max(AMax[J], AMin[J]);
-  if ACBW = 0 then ;
+  if ACBW = 0 then;
 end;
 
-procedure TFlow.TableWidth(B: TInkBox; AAvail: Integer; out AW: Integer; ACBW: Integer);
-var Rows, Groups, Caps: TFPList; G: TTableGrid; MinC, MaxC: array of Integer; Pct: array of Double;
-  Fixed: array of Boolean;
-  J, SH, SV, SumMin, SumMax, Spec: Integer;
+procedure TFlow.TableWidth(B: TInkBox; AAvail: integer; out AW: integer; ACBW: integer);
+var
+  Rows, Groups, Caps: TFPList;
+  G: TTableGrid;
+  MinC, MaxC: array of integer;
+  Pct: array of double;
+  Fixed: array of boolean;
+  J, SH, SV, SumMin, SumMax, Spec: integer;
 begin
-  Rows := TFPList.Create; Groups := TFPList.Create; Caps := TFPList.Create;
+  Rows := TFPList.Create;
+  Groups := TFPList.Create;
+  Caps := TFPList.Create;
   try
     TableRows(B, Rows, Groups, Caps);
     GridOf(Rows, G);
-    SetLength(MinC, G.NCols); SetLength(MaxC, G.NCols); SetLength(Pct, G.NCols); SetLength(Fixed, G.NCols);
+    SetLength(MinC, G.NCols);
+    SetLength(MaxC, G.NCols);
+    SetLength(Pct, G.NCols);
+    SetLength(Fixed, G.NCols);
     ColumnWidths(Self, G, ACBW, MinC, MaxC, Pct, Fixed);
     Spacing(B, SH, SV);
-    SumMin := SH * (G.NCols + 1); SumMax := SumMin;
-    for J := 0 to G.NCols - 1 do begin Inc(SumMin, MinC[J]); Inc(SumMax, MaxC[J]) end;
-    Inc(SumMin, EdgesH(B)); Inc(SumMax, EdgesH(B));
+    SumMin := SH * (G.NCols + 1);
+    SumMax := SumMin;
+    for J := 0 to G.NCols - 1 do
+    begin
+      Inc(SumMin, MinC[J]);
+      Inc(SumMax, MaxC[J]);
+    end;
+    Inc(SumMin, EdgesH(B));
+    Inc(SumMax, EdgesH(B));
     Spec := Len(B.Style, 'width', ACBW, -1);
     if Spec >= 0 then
     begin
       if not BorderBoxSizing(B) then Inc(Spec, EdgesH(B));
       { a fixed table is as wide as it says, whatever its cells hold }
       if B.Style.Keyword('table-layout') = 'fixed' then AW := Spec
-      else AW := Max(Spec, SumMin);
+      else
+        AW := Max(Spec, SumMin);
     end
-    else AW := Max(SumMin, Min(AAvail, SumMax));
+    else
+      AW := Max(SumMin, Min(AAvail, SumMax));
     AW := ClampW(B, AW, ACBW);
-  finally Rows.Free; Groups.Free; Caps.Free end;
+  finally
+    Rows.Free;
+    Groups.Free;
+    Caps.Free
+  end;
 end;
 
-function TFlow.LayTable(B: TInkBox; AForceW: Integer; ACBW: Integer): Integer;
-var Rows, Groups, Caps: TFPList; G: TTableGrid; MinC, MaxC, ColW, ColX, RowH, RowY: array of Integer;
-  Pct: array of Double; I, J, SH, SV, CW, SumMin, SumMax, Extra, W, X, Y, R, CellH, Need, Off,
-  ContentH, Bottom, AutoMax, AutoN, Ov: Integer; Cell, Row, Cap: TInkBox; VA, Side: string; Total: Double;
-  Fixed: array of Boolean;
+function TFlow.LayTable(B: TInkBox; AForceW: integer; ACBW: integer): integer;
+var
+  Rows, Groups, Caps: TFPList;
+  G: TTableGrid;
+  MinC, MaxC, ColW, ColX, RowH, RowY: array of integer;
+  Pct: array of double;
+  I, J, SH, SV, CW, SumMin, SumMax, Extra, W, X, Y, R, CellH, Need, Off, ContentH, Bottom, AutoMax, AutoN, Ov: integer;
+  Cell, Row, Cap: TInkBox;
+  VA, Side: string;
+  Total: double;
+  Fixed: array of boolean;
 begin
   CW := B.ContentW;
-  Rows := TFPList.Create; Groups := TFPList.Create; Caps := TFPList.Create;
+  Rows := TFPList.Create;
+  Groups := TFPList.Create;
+  Caps := TFPList.Create;
   try
     TableRows(B, Rows, Groups, Caps);
     GridOf(Rows, G);
-    SetLength(MinC, G.NCols); SetLength(MaxC, G.NCols); SetLength(Pct, G.NCols);
-    SetLength(ColW, G.NCols); SetLength(Fixed, G.NCols);
+    SetLength(MinC, G.NCols);
+    SetLength(MaxC, G.NCols);
+    SetLength(Pct, G.NCols);
+    SetLength(ColW, G.NCols);
+    SetLength(Fixed, G.NCols);
     ColumnWidths(Self, G, ACBW, MinC, MaxC, Pct, Fixed);
     Spacing(B, SH, SV);
-    SumMin := 0; SumMax := 0;
-    for J := 0 to G.NCols - 1 do begin Inc(SumMin, MinC[J]); Inc(SumMax, MaxC[J]) end;
+    SumMin := 0;
+    SumMax := 0;
+    for J := 0 to G.NCols - 1 do
+    begin
+      Inc(SumMin, MinC[J]);
+      Inc(SumMax, MaxC[J]);
+    end;
     W := CW - SH * (G.NCols + 1);
     if (B.Style.Keyword('table-layout') = 'fixed') and (Len(B.Style, 'width', ACBW, -1) >= 0) then
     begin
@@ -2317,11 +2759,15 @@ begin
           { a percentage is a share of the table; a length is the cell's }
           if Pos('%', G.Cells[I].Box.Style.Keyword('width')) > 0 then
             ColW[G.Cells[I].Col] := Round(G.Cells[I].Box.Style.Length(G.Cells[I].Box.Style.Keyword('width'), W, 0))
-          else ColW[G.Cells[I].Col] := SpecW(G.Cells[I].Box, 'width', W);
+          else
+            ColW[G.Cells[I].Col] := SpecW(G.Cells[I].Box, 'width', W);
         end;
-      Extra := W; AutoN := 0;
+      Extra := W;
+      AutoN := 0;
       for J := 0 to G.NCols - 1 do
-        if ColW[J] >= 0 then Dec(Extra, ColW[J]) else Inc(AutoN);
+        if ColW[J] >= 0 then Dec(Extra, ColW[J])
+        else
+          Inc(AutoN);
       for J := 0 to G.NCols - 1 do
         if (ColW[J] < 0) or (AutoN = 0) then
         begin
@@ -2341,42 +2787,56 @@ begin
     end
     else
     begin
-    { percentages first, then the rest by how much more each could take }
-    for J := 0 to G.NCols - 1 do
-      if Pct[J] > 0 then ColW[J] := Max(MinC[J], Round(W * Pct[J] / 100)) else ColW[J] := -1;
-    Extra := W;
-    for J := 0 to G.NCols - 1 do if ColW[J] >= 0 then Dec(Extra, ColW[J]);
-    SumMin := 0; SumMax := 0; AutoMax := 0; AutoN := 0;
-    for J := 0 to G.NCols - 1 do
-      if ColW[J] < 0 then
-      begin
-        Inc(SumMin, MinC[J]); Inc(SumMax, MaxC[J]);
-        if not Fixed[J] then begin Inc(AutoMax, MaxC[J]); Inc(AutoN) end;
-      end;
-    for J := 0 to G.NCols - 1 do
-      if ColW[J] < 0 then
-      begin
-        if Extra >= SumMax then
+      { percentages first, then the rest by how much more each could take }
+      for J := 0 to G.NCols - 1 do
+        if Pct[J] > 0 then ColW[J] := Max(MinC[J], Round(W * Pct[J] / 100))
+        else
+          ColW[J] := -1;
+      Extra := W;
+      for J := 0 to G.NCols - 1 do if ColW[J] >= 0 then Dec(Extra, ColW[J]);
+      SumMin := 0;
+      SumMax := 0;
+      AutoMax := 0;
+      AutoN := 0;
+      for J := 0 to G.NCols - 1 do
+        if ColW[J] < 0 then
         begin
+          Inc(SumMin, MinC[J]);
+          Inc(SumMax, MaxC[J]);
+          if not Fixed[J] then
+          begin
+            Inc(AutoMax, MaxC[J]);
+            Inc(AutoN);
+          end;
+        end;
+      for J := 0 to G.NCols - 1 do
+        if ColW[J] < 0 then
+        begin
+          if Extra >= SumMax then
+          begin
           { room to spare: each its widest, and the rest to the columns
             without a width of their own, by their widest }
-          if AutoN > 0 then
-          begin
-            if Fixed[J] then ColW[J] := MaxC[J]
-            else if AutoMax > 0 then ColW[J] := MaxC[J] + Round((Extra - SumMax) * MaxC[J] / AutoMax)
-            else ColW[J] := (Extra - SumMax) div AutoN;
+            if AutoN > 0 then
+            begin
+              if Fixed[J] then ColW[J] := MaxC[J]
+              else if AutoMax > 0 then ColW[J] := MaxC[J] + Round((Extra - SumMax) * MaxC[J] / AutoMax)
+              else
+                ColW[J] := (Extra - SumMax) div AutoN;
+            end
+            else if SumMax > 0 then ColW[J] := MaxC[J] + Round((Extra - SumMax) * MaxC[J] / SumMax)
+            else
+              ColW[J] := (Extra) div Max(1, G.NCols);
           end
-          else if SumMax > 0 then ColW[J] := MaxC[J] + Round((Extra - SumMax) * MaxC[J] / SumMax)
-          else ColW[J] := (Extra) div Max(1, G.NCols);
-        end
-        else if Extra > SumMin then
-        begin
-          Total := SumMax - SumMin;
-          if Total > 0 then ColW[J] := MinC[J] + Round((Extra - SumMin) * (MaxC[J] - MinC[J]) / Total)
-          else ColW[J] := MinC[J];
-        end
-        else ColW[J] := MinC[J];
-      end;
+          else if Extra > SumMin then
+          begin
+            Total := SumMax - SumMin;
+            if Total > 0 then ColW[J] := MinC[J] + Round((Extra - SumMin) * (MaxC[J] - MinC[J]) / Total)
+            else
+              ColW[J] := MinC[J];
+          end
+          else
+            ColW[J] := MinC[J];
+        end;
     end;
     SetLength(ColX, G.NCols + 1);
     ColX[0] := B.ContentX + SH;
@@ -2393,7 +2853,8 @@ begin
     end;
     Inc(Y, SV);
     { the cells at their columns' widths; rows as tall as their tallest }
-    SetLength(RowH, G.NRows); SetLength(RowY, G.NRows + 1);
+    SetLength(RowH, G.NRows);
+    SetLength(RowY, G.NRows + 1);
     for R := 0 to G.NRows - 1 do RowH[R] := 0;
     for I := 0 to High(G.Cells) do
     begin
@@ -2471,21 +2932,29 @@ begin
       Row := TInkBox(Rows[R]);
       if Row.Kind = ibkCell then Continue;
       Edges(Row, CW);
-      Row.X := B.ContentX + SH; Row.W := ColX[G.NCols] - SH - Row.X;
-      Row.Y := RowY[R]; Row.H := RowH[R];
+      Row.X := B.ContentX + SH;
+      Row.W := ColX[G.NCols] - SH - Row.X;
+      Row.Y := RowY[R];
+      Row.H := RowH[R];
     end;
     for I := 0 to Groups.Count - 1 do
     begin
       Row := TInkBox(Groups[I]);
       Edges(Row, CW);
-      Row.X := B.ContentX; Row.W := CW;
-      Row.Y := MaxInt; Bottom := Low(Integer);
+      Row.X := B.ContentX;
+      Row.W := CW;
+      Row.Y := MaxInt;
+      Bottom := Low(integer);
       for J := 0 to Row.Count - 1 do
       begin
         Row.Y := Min(Row.Y, Row[J].Y);
         Bottom := Max(Bottom, Row[J].Y + Row[J].H);
       end;
-      if Row.Y = MaxInt then begin Row.Y := B.ContentY; Bottom := Row.Y end;
+      if Row.Y = MaxInt then
+      begin
+        Row.Y := B.ContentY;
+        Bottom := Row.Y;
+      end;
       Row.H := Bottom - Row.Y;
     end;
     for I := 0 to Caps.Count - 1 do
@@ -2496,72 +2965,92 @@ begin
       Y := Cap.Y + Cap.H;
     end;
     Result := Y - B.ContentY;
-    X := 0; if X <> 0 then ;
-  finally Rows.Free; Groups.Free; Caps.Free end;
+    X := 0;
+    if X <> 0 then;
+  finally
+    Rows.Free;
+    Groups.Free;
+    Caps.Free
+  end;
 end;
 
 { ------------------------------------------------------------ absolutes }
 
 procedure TFlow.LayAbsolute(B: TInkBox);
-var CB: TInkBox; R: TRect; L, Rt, T, Bt, W, H, Avail, SH: Integer; Fixed: Boolean;
+var
+  CB: TInkBox;
+  R: TRect;
+  L, Rt, T, Bt, W, H, Avail, SH: integer;
+  Fixed: boolean;
 begin
   Fixed := B.Style.Keyword('position') = 'fixed';
   CB := B.Parent;
   while (CB <> nil) and not Fixed and ((CB.Anon) or (CB.Style.Keyword('position') = 'static')) do
     CB := CB.Parent;
   if Fixed or (CB = nil) then R := Rect(0, 0, ViewW, ViewH)
-  else R := CB.PaddingRect;
+  else
+    R := CB.PaddingRect;
   Edges(B, R.Right - R.Left);
-  L := Len(B.Style, 'left', R.Right - R.Left, Low(Integer));
-  Rt := Len(B.Style, 'right', R.Right - R.Left, Low(Integer));
-  T := Len(B.Style, 'top', R.Bottom - R.Top, Low(Integer));
-  Bt := Len(B.Style, 'bottom', R.Bottom - R.Top, Low(Integer));
+  L := Len(B.Style, 'left', R.Right - R.Left, Low(integer));
+  Rt := Len(B.Style, 'right', R.Right - R.Left, Low(integer));
+  T := Len(B.Style, 'top', R.Bottom - R.Top, Low(integer));
+  Bt := Len(B.Style, 'bottom', R.Bottom - R.Top, Low(integer));
   W := SpecW(B, 'width', R.Right - R.Left);
-  if (W < 0) and (L <> Low(Integer)) and (Rt <> Low(Integer)) then
+  if (W < 0) and (L <> Low(integer)) and (Rt <> Low(integer)) then
     W := R.Right - R.Left - L - Rt - B.Margin.Left - B.Margin.Right;
   Avail := R.Right - R.Left - B.Margin.Left - B.Margin.Right;
-  if L <> Low(Integer) then Dec(Avail, L);
-  if Rt <> Low(Integer) then Dec(Avail, Rt);
+  if L <> Low(integer) then Dec(Avail, L);
+  if Rt <> Low(integer) then Dec(Avail, Rt);
   if W < 0 then W := ShrinkToFit(B, Max(0, Avail));
   LayBox(B, 0, 0, R.Right - R.Left, R.Bottom - R.Top, nil, Max(0, W));
   { a height from top and bottom together }
   SH := SpecH(B, 'height', R.Bottom - R.Top);
-  if (SH < 0) and (T <> Low(Integer)) and (Bt <> Low(Integer)) then
+  if (SH < 0) and (T <> Low(integer)) and (Bt <> Low(integer)) then
   begin
     H := R.Bottom - R.Top - T - Bt - B.Margin.Top - B.Margin.Bottom;
     if H > B.H then B.H := H;
   end;
-  if L <> Low(Integer) then W := R.Left + L + B.Margin.Left
-  else if Rt <> Low(Integer) then W := R.Right - Rt - B.Margin.Right - B.W
-  else W := B.StaticX + B.Margin.Left;
-  if T <> Low(Integer) then H := R.Top + T + B.Margin.Top
-  else if Bt <> Low(Integer) then H := R.Bottom - Bt - B.Margin.Bottom - B.H
-  else H := B.StaticY + B.Margin.Top;
+  if L <> Low(integer) then W := R.Left + L + B.Margin.Left
+  else if Rt <> Low(integer) then W := R.Right - Rt - B.Margin.Right - B.W
+  else
+    W := B.StaticX + B.Margin.Left;
+  if T <> Low(integer) then H := R.Top + T + B.Margin.Top
+  else if Bt <> Low(integer) then H := R.Bottom - Bt - B.Margin.Bottom - B.H
+  else
+    H := B.StaticY + B.Margin.Top;
   B.Shift(W - B.X, H - B.Y);
 end;
 
 { --------------------------------------------------------------- running }
 
-procedure TInkLayout.Run(AViewWidth, AViewHeight: Integer);
-var F: TFlow; Floats: TFloats; I: Integer; C: TCollapse;
+procedure TInkLayout.Run(AViewWidth, AViewHeight: integer);
+var
+  F: TFlow;
+  Floats: TFloats;
+  I: integer;
+  C: TCollapse;
 
   procedure Lowest(B: TInkBox);
-  var J: Integer;
+  var
+    J: integer;
   begin
     FHeight := Max(FHeight, B.Y + B.H);
     for J := 0 to B.Count - 1 do Lowest(B[J]);
   end;
 
 begin
-  FViewW := AViewWidth; FViewH := AViewHeight;
+  FViewW := AViewWidth;
+  FViewH := AViewHeight;
   FHeight := 0;
   FAbsolutes.Clear;
   if FRoot = nil then Exit;
   F := TFlow.Create;
   Floats := TFloats.Create;
   try
-    F.Layout := Self; F.Measure := FMeasure;
-    F.ViewW := AViewWidth; F.ViewH := AViewHeight;
+    F.Layout := Self;
+    F.Measure := FMeasure;
+    F.ViewW := AViewWidth;
+    F.ViewH := AViewHeight;
     F.Absolutes := FAbsolutes;
     { the root's own margins, and its first child's when they meet }
     C := Default(TCollapse);
@@ -2579,7 +3068,10 @@ begin
     BottomMargins(FRoot, C);
     FHeight := FRoot.Y + FRoot.H + GapOf(C);
     Lowest(FRoot);
-  finally Floats.Free; F.Free end;
+  finally
+    Floats.Free;
+    F.Free
+  end;
 end;
 
 end.

@@ -114,7 +114,9 @@ begin
           Flags := ByteAt(P + 3);
           Disposal := (Flags shr 2) and 7;
           Delay := Max(20, WordAt(P + 4) * 10);
-          if Flags and 1 <> 0 then Transparent := ByteAt(P + 6) else Transparent := -1;
+          if Flags and 1 <> 0 then Transparent := ByteAt(P + 6)
+          else
+            Transparent := -1;
         end;
         Inc(P, 2);
         SkipBlocks;
