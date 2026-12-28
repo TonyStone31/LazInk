@@ -553,7 +553,8 @@ type
     function IsTable(Lines: TStrings; I: Integer; Aligns: TStrings): Boolean;
     procedure ReadDefinitions(Lines: TStrings);
     function Lookup(const ALabel: string; out Dest, Title: string): Boolean;
-    function Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean = False): string;
+    function Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean = False;
+      TextFirst: Boolean = False): string;
     function Inline(const S: string; Links: Boolean = True): string;
     function TryAngle(const S: string; P: Integer; var Output: string): Integer;
     function TryInlineTag(const S: string; P: Integer; var Output: string): Integer;
@@ -784,7 +785,8 @@ begin
   end;
 end;
 
-function TMarkdown.Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean): string;
+function TMarkdown.Blocks(Lines: TStrings; Tight: Boolean; TopLevel: Boolean;
+  TextFirst: Boolean): string;
 var
   I, J, N, Ind, Level, FirstLine, ParaFirst: Integer;
   L, T, Info, Code, Box, Alert: string;
@@ -871,6 +873,13 @@ begin
   ItemList := TStringList.Create;
   try
     I := 0;
+    { a task's words are a paragraph, whatever they begin with }
+    if TextFirst and (Lines.Count > 0) and not IsBlank(Lines[0]) then
+    begin
+      ParaFirst := 0;
+      Para.Add(Lines[0]);
+      I := 1;
+    end;
     while I < Lines.Count do
     begin
       L := Lines[I];
@@ -1064,7 +1073,7 @@ begin
             T := T + '<li class="task-list-item">' + Box + ' '
           else
             T := T + '<li>';
-          T := T + TrimRight(Blocks(Sub, not Loose)) + '</li>' + LF;
+          T := T + TrimRight(Blocks(Sub, not Loose, False, Box <> '')) + '</li>' + LF;
         end;
         if M.Ordered then
         begin
